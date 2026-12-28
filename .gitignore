@@ -1,0 +1,27 @@
+# Dependencies
+node_modules/
+
+# Build outputs & distribution packages
+dist/
+dist-web/
+*.zip
+*.tsbuildinfo
+
+# Promo video & promo generation scripts (excluded from core repo)
+*.mp4
+promo/
+promo-assets/
+vite.promo.config.ts
+scripts/promo_audio.py
+scripts/render-promo-video.mjs
+
+# Local launcher, env & OS/IDE files
+启动痛房工坊.bat
+.DS_Store
+Thumbs.db
+.env
+.env.*
+*.local
+.vscode/
+.idea/
+*.log
