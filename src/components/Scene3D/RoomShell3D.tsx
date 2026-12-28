@@ -1,16 +1,16 @@
-import React, { useMemo } from 'react';
-import {
-  FLOOR_THICK,
-  ROOM_HALF,
-  ROOM_SIZE,
-  WALL_HEIGHT,
-  WALL_THICK,
-} from '../../constants/roomConfig';
+import { RoundedBox } from '@react-three/drei';
+import type { Decor, AtmosphereMode } from '../../types/room';
+import { WindowDress } from './WindowDress';
+import { floorFinish } from '../../three/floor';
+import React, { useEffect, useMemo } from 'react';
+import { FLOOR_THICK, ROOM_HALF, ROOM_SIZE, WALL_HEIGHT, WALL_THICK } from '../../constants/roomConfig';
 import { RoomStyleTheme } from '../../constants/roomStyles';
 import { getWallTextures, getWoodTextures } from '../../three/proceduralTextures';
 
 interface RoomShell3DProps {
   theme: RoomStyleTheme;
+  decor: Decor;
+  atmosphere: AtmosphereMode;
 }
 
 /**
@@ -20,25 +20,41 @@ interface RoomShell3DProps {
  * - Right-Back Wall (Z = -2.25, facing +Z)
  * - Open front-right side so the 45° isometric camera sees every zone clearly without obstruction!
  */
-export const RoomShell3D: React.FC<RoomShell3DProps> = ({ theme }) => {
+export const RoomShell3D: React.FC<RoomShell3DProps> = ({ theme, decor, atmosphere }) => {
+  const surface =
+    decor.floorPattern ??
+    (['minimal', 'modern', 'cyber'].includes(theme.id)
+      ? 'tile'
+      : theme.id === 'cozy'
+        ? 'herringbone'
+        : 'planks');
   const floorTex = useMemo(
-    () => getWoodTextures(theme.floorBase, theme.floorGrain, true, 2),
-    [theme.floorBase, theme.floorGrain]
+    () => floorFinish(decor.floor ?? theme.floorBase, theme.floorGrain, surface),
+    [decor.floor, surface, theme],
   );
-
+  useEffect(() => () => floorTex.dispose(), [floorTex]);
   const wallMainTex = useMemo(
-    () => getWallTextures(theme.wallMain, theme.wallKind, theme.ledAccent),
-    [theme.wallMain, theme.wallKind, theme.ledAccent]
+    () =>
+      getWallTextures(
+        decor.wall ?? theme.wallMain,
+        decor.wallPattern ?? theme.wallKind,
+        theme.ledAccent,
+      ),
+    [decor.wall, decor.wallPattern, theme],
   );
-
   const wallAccentTex = useMemo(
-    () => getWallTextures(theme.wallAccent, theme.wallKind, theme.ledAccent),
-    [theme.wallAccent, theme.wallKind, theme.ledAccent]
+    () =>
+      getWallTextures(
+        decor.wall ?? theme.wallAccent,
+        decor.wallPattern ?? theme.wallKind,
+        theme.ledAccent,
+      ),
+    [decor.wall, decor.wallPattern, theme],
   );
 
   const woodFrameTex = useMemo(
     () => getWoodTextures(theme.woodPrimary, theme.woodGrain, false, 1),
-    [theme.woodPrimary, theme.woodGrain]
+    [theme.woodPrimary, theme.woodGrain],
   );
 
   const leftWallX = -ROOM_HALF - WALL_THICK / 2; // -2.34, inner face at -2.25
@@ -54,12 +70,25 @@ export const RoomShell3D: React.FC<RoomShell3DProps> = ({ theme }) => {
     <group>
       {/* 1. Cutaway Wood Floor Base Slab */}
       <group position={[-WALL_THICK / 2, -FLOOR_THICK / 2, -WALL_THICK / 2]}>
-        <mesh receiveShadow castShadow position={[0, -0.005, 0]}>
-          <boxGeometry
-            args={[ROOM_SIZE + WALL_THICK + 0.08, FLOOR_THICK, ROOM_SIZE + WALL_THICK + 0.08]}
+        <RoundedBox
+          args={[4.76, 0.144, 4.76]}
+          radius={0.027}
+          smoothness={2}
+          position={[0, 0.034, 0]}
+          receiveShadow
+        >
+          <meshStandardMaterial color={theme.floorRim} roughness={0.62} />
+        </RoundedBox>
+        <RoundedBox args={[4.72, 0.019, 4.72]} radius={0.006} position={[0, -0.044, 0]}>
+          <meshStandardMaterial
+            color={theme.ledAccent}
+            emissive={theme.ledAccent}
+            emissiveIntensity={theme.hasNeonStrip ? 1.25 : 0.08}
           />
-          <meshStandardMaterial color={theme.floorRim} roughness={0.72} />
-        </mesh>
+        </RoundedBox>
+        <RoundedBox args={[4.68, 0.074, 4.68]} radius={0.022} smoothness={2} position={[0, -0.087, 0]}>
+          <meshStandardMaterial color={theme.woodGrain} roughness={0.66} />
+        </RoundedBox>
 
         {/* Top Planked Wood Floor (placeable horizontal surface) */}
         <mesh
@@ -69,17 +98,11 @@ export const RoomShell3D: React.FC<RoomShell3DProps> = ({ theme }) => {
           userData={{ surfaceType: 'horizontal' }}
         >
           <planeGeometry args={[ROOM_SIZE, ROOM_SIZE]} />
-          <meshStandardMaterial
-            map={floorTex.map}
-            bumpMap={floorTex.bumpMap}
-            bumpScale={0.012}
-            roughnessMap={floorTex.roughnessMap}
-            roughness={0.72}
-            metalness={0.03}
-          />
+          <meshStandardMaterial map={floorTex} roughness={0.72} metalness={0.03} />
         </mesh>
       </group>
 
+      <WindowDress theme={theme} decor={decor} atmosphere={atmosphere} />
       {/* 2. Left-Back Wall (X = -2.25, behind Pegboard, Desk & Front Window) */}
       <group>
         {/* Main rear section behind desk & pegboard (Z: -2.43 to +0.75, len = 3.18) */}
@@ -260,11 +283,7 @@ export const RoomShell3D: React.FC<RoomShell3DProps> = ({ theme }) => {
           </mesh>
           <mesh position={[0, WALL_HEIGHT - 0.08, -ROOM_HALF + 0.015]}>
             <boxGeometry args={[ROOM_SIZE - 0.1, 0.025, 0.02]} />
-            <meshStandardMaterial
-              color="#A855F7"
-              emissive="#A855F7"
-              emissiveIntensity={2.2}
-            />
+            <meshStandardMaterial color="#A855F7" emissive="#A855F7" emissiveIntensity={2.2} />
           </mesh>
         </group>
       )}

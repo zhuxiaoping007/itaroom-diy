@@ -1,21 +1,16 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { ThreeEvent, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
-import {
-  GoodsAsset,
-  GoodsType,
-  PlacedGoodsItem,
-  PlacementSurface,
-} from '../../types/room';
+import { GoodsAsset, PlacedGoodsItem, PlacementSurface } from '../../types/room';
 import { PHYSICAL_GOODS_HEIGHT_M } from '../../constants/roomConfig';
 import { loadDataUrlTexture } from '../../three/proceduralTextures';
-import {
-  createSquarePillowGeometries,
-  getOpaqueCushionTextureSet,
-} from '../../three/pillowBuilder';
+import { createSquarePillowGeometries, getOpaqueCushionTextureSet } from '../../three/pillowBuilder';
 import { createHoloOverlayMaterial } from '../../three/holoShader';
 import { QuicksandBlock3D } from '../../three/quicksandPhysics';
 import { TinBadge3D } from '../../three/TinBadge3D';
+import { pickSurface } from '../../three/placement';
+import { Layout } from './FurnitureUnit';
+import { renderedItem } from '../../three/layout';
 import { Figure3D } from '../../three/Figure3D';
 
 interface PlacedGoods3DProps {
@@ -42,57 +37,6 @@ function getSurfaceRotation(surface: PlacementSurface): [number, number, number]
   }
 }
 
-export function isVisibleInHierarchy(obj: THREE.Object3D): boolean {
-  let cur: THREE.Object3D | null = obj;
-  while (cur) {
-    if (!cur.visible) return false;
-    cur = cur.parent;
-  }
-  return true;
-}
-
-export function hasPlacedGoodsAncestor(obj: THREE.Object3D): boolean {
-  let cur: THREE.Object3D | null = obj;
-  while (cur) {
-    if (cur.userData?.isPlacedGoods) return true;
-    cur = cur.parent;
-  }
-  return false;
-}
-
-export function getNormalPlacementOffset(
-  type: GoodsType,
-  surface: PlacementSurface,
-  scale: number
-): number {
-  if (surface === 'horizontal') {
-    if (type === 'cushion') return 0.002;
-    if (type === 'figure') return 0.002;
-    return 0.005;
-  }
-  switch (type) {
-    case 'cushion':
-      return 0.075 * scale;
-    case 'figure':
-      return 0.04 * scale;
-    case 'quicksand':
-      return 0.005 * scale;
-    case 'badge':
-    case 'poster':
-    case 'stand':
-    case 'keychain':
-    case 'card':
-      return 0.014;
-  }
-}
-
-export function classifySurfaceFromNormal(normal: THREE.Vector3): PlacementSurface {
-  if (normal.y > 0.55) return 'horizontal';
-  if (normal.x > 0.55) return 'wall-left';
-  if (normal.x < -0.55) return 'wall-right';
-  return 'wall-back';
-}
-
 export const PlacedGoods3D: React.FC<PlacedGoods3DProps> = ({
   item,
   asset,
@@ -103,23 +47,24 @@ export const PlacedGoods3D: React.FC<PlacedGoods3DProps> = ({
   onUpdate,
   onDragStateChange,
 }) => {
-  const { scene } = useThree();
+  const { scene, gl, camera } = useThree();
+  const context = useContext(Layout);
+  const { decor, editingFurniture } = context;
+  const layout = useRef(context);
+  layout.current = context;
+  const transformed = renderedItem(item, decor);
   const [, setTexTick] = useState(0);
   const [hovered, setHovered] = useState(false);
   const draggingRef = useRef(false);
   const pointerDownInfoRef = useRef<{
     x: number;
     y: number;
-    time: number;
+    pointer: number;
     moved: boolean;
   } | null>(null);
 
   const texture = useMemo(() => {
-    if (
-      asset.type === 'cushion' ||
-      asset.type === 'quicksand' ||
-      asset.type === 'figure'
-    ) {
+    if (asset.type === 'cushion' || asset.type === 'quicksand' || asset.type === 'figure') {
       return null;
     }
     return loadDataUrlTexture(asset.imageDataUrl, () => setTexTick((n) => n + 1));
@@ -143,9 +88,7 @@ export const PlacedGoods3D: React.FC<PlacedGoods3DProps> = ({
       return createHoloOverlayMaterial('foil', asset.foilTint ?? 'gold');
     }
     if (asset.type === 'badge' && (asset.badgeFinish === 'holo' || asset.badgeFinish === 'glitter')) {
-      return createHoloOverlayMaterial(
-        asset.badgeFinish === 'holo' ? 'rainbow' : 'starlight'
-      );
+      return createHoloOverlayMaterial(asset.badgeFinish === 'holo' ? 'rainbow' : 'starlight');
     }
     return null;
   }, [asset.type, asset.cardSubType, asset.holoPattern, asset.foilTint, asset.badgeFinish]);
@@ -161,7 +104,7 @@ export const PlacedGoods3D: React.FC<PlacedGoods3DProps> = ({
       holoMat.uniforms.uTime.value = state.clock.elapsedTime;
       holoMat.uniforms.uTilt.value.set(
         Math.sin(state.clock.elapsedTime * 0.7) * 0.18,
-        Math.cos(state.clock.elapsedTime * 0.5) * 0.14
+        Math.cos(state.clock.elapsedTime * 0.5) * 0.14,
       );
       holoMat.uniforms.uIntensity.value = hovered ? 0.95 : 0.58;
     }
@@ -176,11 +119,7 @@ export const PlacedGoods3D: React.FC<PlacedGoods3DProps> = ({
 
   const pillowGeos = useMemo(() => {
     if (asset.type !== 'cushion') return null;
-    return createSquarePillowGeometries(
-      0.42 * item.scale,
-      0.42 * item.scale,
-      0.15 * item.scale
-    );
+    return createSquarePillowGeometries(0.42 * item.scale, 0.42 * item.scale, 0.19 * item.scale);
   }, [asset.type, item.scale]);
 
   useEffect(() => {
@@ -197,7 +136,7 @@ export const PlacedGoods3D: React.FC<PlacedGoods3DProps> = ({
   const flipScaleX = item.flipX ? -1 : 1;
 
   const handlePointerDown = (e: ThreeEvent<PointerEvent>) => {
-    if (e.button !== 0) return;
+    if (e.button !== 0 || editingFurniture || draggingRef.current) return;
     e.stopPropagation();
 
     if (isPlayMode) {
@@ -208,88 +147,44 @@ export const PlacedGoods3D: React.FC<PlacedGoods3DProps> = ({
     pointerDownInfoRef.current = {
       x: e.nativeEvent.clientX,
       y: e.nativeEvent.clientY,
-      time: performance.now(),
+      pointer: e.pointerId,
       moved: false,
     };
+    gl.domElement.setPointerCapture(e.pointerId);
     draggingRef.current = true;
     document.body.style.cursor = 'grabbing';
     onDragStateChange(true);
   };
 
   useEffect(() => {
-    if (isPlayMode) return;
+    if (isPlayMode || editingFurniture) return;
     const handleWindowMove = (ev: PointerEvent) => {
-      if (!draggingRef.current) return;
+      if (!draggingRef.current || pointerDownInfoRef.current?.pointer !== ev.pointerId) return;
       const down = pointerDownInfoRef.current;
       if (down && !down.moved) {
         const dist = Math.hypot(ev.clientX - down.x, ev.clientY - down.y);
         if (dist <= 4) return;
         down.moved = true;
       }
-      const canvas = document.querySelector('canvas');
-      const activeCamera = (window as unknown as { __itaroomCam?: THREE.Camera }).__itaroomCam;
-      if (!canvas || !activeCamera) return;
-
-      const rect = canvas.getBoundingClientRect();
+      const rect = gl.domElement.getBoundingClientRect();
       const ndc = new THREE.Vector2(
         ((ev.clientX - rect.left) / rect.width) * 2 - 1,
-        -((ev.clientY - rect.top) / rect.height) * 2 + 1
+        -((ev.clientY - rect.top) / rect.height) * 2 + 1,
       );
-
-      const raycaster = new THREE.Raycaster();
-      raycaster.setFromCamera(ndc, activeCamera);
-
-      const targets: THREE.Object3D[] = [];
-      scene.traverse((obj) => {
-        if (
-          obj.userData?.surfaceType &&
-          isVisibleInHierarchy(obj) &&
-          !hasPlacedGoodsAncestor(obj)
-        ) {
-          targets.push(obj);
-        }
-      });
-
-      const hits = raycaster.intersectObjects(targets, false);
-      if (hits.length === 0) return;
-
-      const hit = hits[0];
-      const localNormal = hit.face?.normal ?? new THREE.Vector3(0, 1, 0);
-      const worldNormal = localNormal
-        .clone()
-        .transformDirection(hit.object.matrixWorld)
-        .normalize();
-
-      const nextSurface = classifySurfaceFromNormal(worldNormal);
-      const offsetDist = getNormalPlacementOffset(asset.type, nextSurface, item.scale);
-      const pos = hit.point.clone().addScaledVector(worldNormal, offsetDist);
-
-      pos.x = Math.max(-2.235, Math.min(2.235, pos.x));
-      pos.y = Math.max(0.02, Math.min(2.55, pos.y));
-      pos.z = Math.max(-2.235, Math.min(2.235, pos.z));
-
-      onUpdate(item.id, {
-        position: [pos.x, pos.y, pos.z],
-        surface: nextSurface,
-      });
+      const { placedItems, assetMap } = layout.current;
+      if (!placedItems || !assetMap) return;
+      const hit = pickSurface(scene, camera, ndc, decor, asset, placedItems, assetMap, item);
+      if (hit) onUpdate(item.id, hit);
     };
 
     const handleWindowUp = (ev: PointerEvent) => {
-      if (!draggingRef.current) return;
-      const down = pointerDownInfoRef.current;
+      if (!draggingRef.current || pointerDownInfoRef.current?.pointer !== ev.pointerId) return;
       draggingRef.current = false;
       pointerDownInfoRef.current = null;
       document.body.style.cursor = '';
       onDragStateChange(false);
 
-      const dist = down ? Math.hypot(ev.clientX - down.x, ev.clientY - down.y) : Infinity;
-      const duration = down ? performance.now() - down.time : Infinity;
-      const isSingleClick = Boolean(down && !down.moved && dist <= 5 && duration <= 280);
-      if (isSingleClick) {
-        onSelect(item.id);
-      } else {
-        onSelect(null);
-      }
+      onSelect(item.id);
     };
 
     const handleWindowCancel = () => {
@@ -303,12 +198,31 @@ export const PlacedGoods3D: React.FC<PlacedGoods3DProps> = ({
     window.addEventListener('pointermove', handleWindowMove);
     window.addEventListener('pointerup', handleWindowUp);
     window.addEventListener('pointercancel', handleWindowCancel);
+    window.addEventListener('blur', handleWindowCancel);
     return () => {
       window.removeEventListener('pointermove', handleWindowMove);
       window.removeEventListener('pointerup', handleWindowUp);
       window.removeEventListener('pointercancel', handleWindowCancel);
+      window.removeEventListener('blur', handleWindowCancel);
+      handleWindowCancel();
     };
-  }, [isPlayMode, scene, item.id, item.scale, asset.type, onSelect, onUpdate, onDragStateChange]);
+  }, [
+    gl,
+    camera,
+    asset,
+    decor,
+    editingFurniture,
+    item.rotation,
+    item.tilt,
+    isPlayMode,
+    scene,
+    item.id,
+    item.scale,
+    asset.type,
+    onSelect,
+    onUpdate,
+    onDragStateChange,
+  ]);
 
   const renderMeshByType = () => {
     if (asset.type === 'poster' && texture) {
@@ -354,15 +268,8 @@ export const PlacedGoods3D: React.FC<PlacedGoods3DProps> = ({
       return (
         <group position={[0, yLift, 0]}>
           {item.surface === 'horizontal' && (
-            <mesh
-              castShadow
-              receiveShadow
-              position={[0, -height / 2 + 0.003, 0]}
-              scale={[1, 1, 0.66]}
-            >
-              <cylinderGeometry
-                args={[0.06 * item.scale, 0.064 * item.scale, 0.006 * item.scale, 28]}
-              />
+            <mesh castShadow receiveShadow position={[0, -height / 2 + 0.003, 0]} scale={[1, 1, 0.66]}>
+              <cylinderGeometry args={[0.06 * item.scale, 0.064 * item.scale, 0.006 * item.scale, 28]} />
               <meshPhysicalMaterial
                 color="#DEF3FF"
                 transparent
@@ -417,13 +324,7 @@ export const PlacedGoods3D: React.FC<PlacedGoods3DProps> = ({
       const yLift = item.surface === 'horizontal' ? blockH / 2 : 0;
       return (
         <group position={[0, yLift, 0]}>
-          <QuicksandBlock3D
-            asset={asset}
-            width={blockW}
-            height={blockH}
-            depth={blockD}
-            mode="room"
-          />
+          <QuicksandBlock3D asset={asset} width={blockW} height={blockH} depth={blockD} mode="room" />
         </group>
       );
     }
@@ -483,11 +384,11 @@ export const PlacedGoods3D: React.FC<PlacedGoods3DProps> = ({
     // 'cushion' - Watertight 3D Square Pillow
     if (pillowGeos && cushionTex) {
       const d = 0.42 * item.scale;
-      const halfThick = 0.075 * item.scale;
+      const halfThick = 0.095 * item.scale;
       const tilt = item.surface === 'horizontal' ? (item.tilt ?? 0.34) : 0;
       const yLift =
         item.surface === 'horizontal'
-          ? (d / 2) * Math.sin(Math.abs(tilt)) + halfThick * Math.cos(Math.abs(tilt)) * 0.85
+          ? (d / 2) * Math.sin(Math.abs(tilt)) + halfThick * Math.cos(Math.abs(tilt)) * 0.61
           : 0;
       const pitchRot = item.surface === 'horizontal' ? tilt : Math.PI / 2;
 
@@ -535,7 +436,7 @@ export const PlacedGoods3D: React.FC<PlacedGoods3DProps> = ({
 
   return (
     <group
-      position={item.position}
+      position={transformed.position}
       rotation={baseRot}
       userData={{ isPlacedGoods: true }}
       onPointerDown={handlePointerDown}
@@ -555,9 +456,7 @@ export const PlacedGoods3D: React.FC<PlacedGoods3DProps> = ({
       }}
     >
       <group
-        rotation={
-          item.surface === 'horizontal' ? [0, item.rotation, 0] : [0, 0, item.rotation]
-        }
+        rotation={item.surface === 'horizontal' ? [0, transformed.rotation, 0] : [0, 0, item.rotation]}
         scale={[flipScaleX, 1, 1]}
       >
         {renderMeshByType()}
@@ -577,9 +476,7 @@ export const PlacedGoods3D: React.FC<PlacedGoods3DProps> = ({
           ]}
           rotation={item.surface === 'horizontal' ? [-Math.PI / 2, 0, 0] : [0, 0, 0]}
         >
-          <ringGeometry
-            args={[Math.max(width, height) * 0.56, Math.max(width, height) * 0.62, 32]}
-          />
+          <ringGeometry args={[Math.max(width, height) * 0.56, Math.max(width, height) * 0.62, 32]} />
           <meshBasicMaterial
             color={isPlayMode ? '#FFD4E6' : '#F45D91'}
             transparent

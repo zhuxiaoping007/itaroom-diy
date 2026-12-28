@@ -1,3 +1,4 @@
+import { TextureCache } from './textureCache';
 import * as THREE from 'three';
 import { GoodsAsset } from '../types/room';
 
@@ -13,7 +14,7 @@ export interface CushionTextureSet {
   backColor: string;
 }
 
-const cushionTextureCache = new Map<string, CushionTextureSet>();
+const cushionTextureCache = new TextureCache<CushionTextureSet>(16,t=>t.frontMap.dispose());
 let sharedFabricBump: THREE.CanvasTexture | null = null;
 
 function getPeachSkinBumpTexture(): THREE.CanvasTexture {
@@ -80,13 +81,13 @@ export function createSquarePillowGeometries(
       const idx = iy * cols + ix;
 
       // Subtle plump corner-ear flare so top-down contour stays a soft square, not a circle
-      const earFlare = 1 + 0.045 * u * u * v * v;
+      const earFlare = 1 - 0.075 * u * u * v * v;
       const x = u * (width / 2) * earFlare;
       const z = v * (depth / 2) * earFlare;
 
       // Cosine dome envelope strictly 0 at all 4 perimeter edges (|u|=1 or |v|=1)
       const env = Math.max(0, Math.cos(u * Math.PI * 0.5) * Math.cos(v * Math.PI * 0.5));
-      const dome = (maxThickness / 2) * Math.pow(env, 0.72);
+      const dome = (maxThickness / 2) * Math.pow(env, 0.46);
       // Soft diagonal corner-pinch crease inside the cushion
       const cornerCrease =
         Math.sin(u * Math.PI) * Math.sin(v * Math.PI) * 0.0025 * env;
@@ -137,7 +138,7 @@ export function createSquarePillowGeometries(
   // Closed perimeter piping seam cord along y = 0
   const seamPoints: THREE.Vector3[] = [];
   const edgeCoord = (u: number, v: number) => {
-    const flare = 1 + 0.045 * u * u * v * v;
+    const flare = 1 - 0.075 * u * u * v * v;
     return new THREE.Vector3(u * (width / 2) * flare, 0, v * (depth / 2) * flare);
   };
   const edgeSteps = 16;
@@ -161,7 +162,7 @@ export function getOpaqueCushionTextureSet(
   onReady?: () => void
 ): CushionTextureSet {
   const src = asset.cushionTextureDataUrl || asset.imageDataUrl;
-  const cacheKey = `${asset.id}:${src.length}:${src.slice(0, 48)}`;
+  const cacheKey = `${asset.id}:${src}`;
   const existing = cushionTextureCache.get(cacheKey);
   if (existing) return existing;
 

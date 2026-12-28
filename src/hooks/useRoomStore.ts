@@ -1,548 +1,429 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
+import { ROOM_STYLES } from '../constants/roomStyles';
+import { useEffect, useMemo, useReducer, useState } from 'react';
+import type {
   AtmosphereMode,
   BeddingConfig,
+  Decor,
   GoodsAsset,
   OutdoorSceneId,
-  PlacedGoodsItem,
-  PlacementSurface,
+  PlacedGoodsItem as Item,
+  RoomPersistedState,
   RoomStyleId,
 } from '../types/room';
 import { DEFAULT_BEDDING } from '../constants/roomConfig';
 import { getDefaultMonitorWallpaper } from '../constants/defaultSamples';
 import { ANIME_ART } from '../constants/animeAssets';
 import { buildDefaultAnimeRoom } from '../constants/defaultAnimeRoom';
-import {
-  clearAllStorageSafe,
-  clearRoomOnlySafe,
-  loadGoodsBoxSafe,
-  loadRoomStateSafe,
-  saveGoodsBoxSafe,
-  saveRoomStateSafe,
-} from '../utils/storage';
+import { loadArchiveSafe, saveArchiveSafe } from '../utils/storage';
+import type { Slot, Snapshot } from '../platform/archive';
+import { shelfId } from '../three/layout';
+import { anchorItem, Arrangement, findSpace, Placement } from './placement';
 
 function createId(prefix: string): string {
-  return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+  return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 9)}`;
 }
 
-function getDefaultLightboxImages(): [string, string] {
-  return [
-    ANIME_ART.frierenKv.dataUrl,
-    ANIME_ART.oshinokoKv.dataUrl,
-  ];
+interface State extends Snapshot {
+  room: RoomPersistedState & { decor: Decor };
+  allow360Orbit: boolean;
 }
 
-/**
- * Computes a guaranteed-visible, physically grounded safe spawn point inside the 4.5m x 4.5m L-shaped diorama:
- * - badge / keychain: on the left-wall wooden pegboard (X = -2.21, Y ~ 1.48..1.64, Z ~ -0.82)
- * - poster: above the pegboard on the left wall or on the right bed wall
- * - stand: inside the illuminated corner display showcase cubbies or on the desk
- * - cushion: propped on top of the right-half single bed (X ~ 1.34, Y = 0.54, Z ~ -1.32)
- */
-function getDefaultPlacement(
-  asset: GoodsAsset,
-  indexOffset: number,
-  existingItems: PlacedGoodsItem[] = []
-): {
-  position: [number, number, number];
-  surface: PlacementSurface;
-  rotation?: number;
-  tilt?: number;
-} {
-  const jitter = ((indexOffset % 5) - 2) * 0.1;
+function initial(source?: Snapshot): State {
+  const room = source?.room;
+  return {
+    goodsBox: source?.goodsBox ?? [],
+    allow360Orbit: source?.allow360Orbit ?? false,
+    room: {
+      placedItems: room?.placedItems ?? [],
+      atmosphere: room?.atmosphere ?? 'afternoon',
+      roomStyle: room?.roomStyle ?? 'wood',
+      outdoorScene: room?.outdoorScene ?? 'city',
+      monitorWallpaper: room?.monitorWallpaper ?? getDefaultMonitorWallpaper(),
+      bedding: { ...DEFAULT_BEDDING, ...room?.bedding },
+      lightboxImages:
+        room?.lightboxImages?.length === 2
+          ? room.lightboxImages
+          : [ANIME_ART.frierenKv.dataUrl, ANIME_ART.oshinokoKv.dataUrl],
+      decor: room?.decor ?? {},
+    },
+  };
+}
 
-  switch (asset.type) {
-    case 'figure': {
-      // Prime illuminated corner showcase shelves & desk right spots (horizontal ground)
-      const figureSpots: Array<{ pos: [number, number, number]; rot: number }> = [
-        { pos: [-1.41, 1.196, -2.02], rot: 0.18 },
-        { pos: [-1.41, 1.636, -2.02], rot: -0.15 },
-        { pos: [-0.39, 2.036, -2.02], rot: 0.12 },
-        { pos: [-1.58, 1.196, -2.02], rot: 0.28 },
-        { pos: [-1.24, 1.636, -2.02], rot: -0.22 },
-        { pos: [-1.8, 0.742, 0.12], rot: 0.82 },
-        { pos: [-1.41, 2.076, -2.02], rot: 0.1 },
-        { pos: [-0.58, 2.036, -2.02], rot: 0.24 },
-        { pos: [-0.18, 2.036, -2.02], rot: -0.18 },
-        { pos: [-1.76, 0.742, -1.42], rot: 0.68 },
-      ];
-      for (const spot of figureSpots) {
-        const occupied = existingItems.some(
-          (it) =>
-            Math.hypot(it.position[0] - spot.pos[0], it.position[2] - spot.pos[2]) < 0.16 &&
-            Math.abs(it.position[1] - spot.pos[1]) < 0.16
-        );
-        if (!occupied) {
-          return {
-            position: spot.pos,
-            surface: 'horizontal',
-            rotation: spot.rot,
-          };
-        }
-      }
-      const fallback = figureSpots[indexOffset % figureSpots.length];
-      return {
-        position: [fallback.pos[0] + jitter * 0.4, fallback.pos[1], fallback.pos[2]],
-        surface: 'horizontal',
-        rotation: fallback.rot,
-      };
-    }
-    case 'cushion':
-      return {
-        position: [1.34 + jitter * 0.45, 0.54, -1.32 + jitter * 0.55],
-        surface: 'horizontal',
-        rotation: 0.16,
-        tilt: 0.34,
-      };
-    case 'stand':
-      // Alternates between illuminated left corner showcase shelf (Y=1.20) & desk display shelf
-      if (indexOffset % 2 === 0) {
-        return {
-          position: [-1.4 + jitter * 0.6, 1.19, -2.01],
-          surface: 'horizontal',
-        };
-      }
-      return {
-        position: [-1.84, 0.745, -0.3 + jitter * 0.8],
-        surface: 'horizontal',
-      };
-    case 'poster': {
-      const onLeft = Boolean(asset.defaultSkewY && asset.defaultSkewY !== 0);
-      if (onLeft) {
-        return {
-          position: [-2.23, 2.34, -0.82 + jitter * 1.4],
-          surface: 'wall-left',
-        };
-      }
-      return {
-        position: [1.34 + jitter * 1.2, 1.16, -2.235],
-        surface: 'wall-back',
-      };
-    }
-    case 'badge':
-      return {
-        position: [-2.21, 1.56 + jitter * 0.4, -0.82 + jitter * 1.1],
-        surface: 'wall-left',
-      };
-    case 'keychain':
-      return {
-        position: [-2.21, 1.45 + jitter * 0.3, -0.52 + jitter * 1.0],
-        surface: 'wall-left',
-      };
-    case 'quicksand':
-      return {
-        position: [-1.74 + jitter * 0.35, 0.745, -0.34 + jitter * 0.75],
-        surface: 'horizontal',
-        rotation: 0.25,
-      };
-    case 'card':
-      return {
-        position: [-2.21, 1.62 + jitter * 0.35, -0.45 + jitter * 0.9],
-        surface: 'wall-left',
-      };
+const noSpace = '没有足够的空位，请缩小谷子或先腾出位置';
+const emptySlots = (): Slot[] => [null, null, null];
+
+// A single synchronous model lets successive commands in the same React event
+// see the new item and selection. Snapshots share immutable images and assets.
+export function createRoomEditor(notify: () => void) {
+  let current = initial();
+  let slots = emptySlots();
+  let selected: string | null = null;
+  let notice: string | null = null;
+  let hydrated = false;
+  let writable = false;
+  let unreadable = false;
+  const past: State[] = [],
+    future: State[] = [];
+  let gesture: 'idle' | 'started' | 'changed' = 'idle';
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let pending = Promise.resolve();
+
+  function enqueue(action: () => Promise<boolean>) {
+    const result = pending.then(action);
+    pending = result.then(
+      () => {},
+      () => {},
+    );
+    return result;
   }
+  function warn(message: string) {
+    notice = message;
+    notify();
+    return false;
+  }
+  async function persist(state: State, nextSlots: Slot[]) {
+    if (!writable) return warn('当前无法保存，请检查本机存储');
+    const result = await saveArchiveSafe({ current: state, slots: nextSlots });
+    if (!result.ok) return warn(result.message);
+    slots = nextSlots;
+    notify();
+    return true;
+  }
+  function flush() {
+    if (timer === undefined) return;
+    clearTimeout(timer);
+    timer = undefined;
+    return enqueue(() => persist(current, slots));
+  }
+  function changed() {
+    if (selected && !current.room.placedItems.some((i) => i.id === selected)) selected = null;
+    if (writable) {
+      clearTimeout(timer);
+      timer = setTimeout(flush, 320);
+    }
+    notify();
+  }
+  function edit(next: State) {
+    if (gesture !== 'changed') {
+      past.push(current);
+      if (past.length > 50) past.shift();
+    }
+    if (gesture === 'started') gesture = 'changed';
+    future.length = 0;
+    current = next;
+    changed();
+  }
+  function travel(from: State[], to: State[]) {
+    const next = from.pop();
+    if (!next) return;
+    gesture = 'idle';
+    to.push(current);
+    current = next;
+    selected = null;
+    changed();
+  }
+  function patchRoom(patch: Partial<State['room']>) {
+    edit({ ...current, room: { ...current.room, ...patch } });
+  }
+  function update(id: string, transform: (item: Item) => Item) {
+    if (!current.room.placedItems.some((i) => i.id === id)) return;
+    patchRoom({ placedItems: current.room.placedItems.map((i) => (i.id === id ? transform(i) : i)) });
+  }
+  function assets() {
+    return new Map(current.goodsBox.map((asset) => [asset.id, asset]));
+  }
+  function place(batch: GoodsAsset[], target?: Placement, original?: Item) {
+    const map = assets();
+    const items = [...current.room.placedItems];
+    const added: GoodsAsset[] = [];
+    let count = 0;
+    for (const asset of batch) {
+      const base: Item = {
+        position: [0, 0, 0],
+        surface: 'horizontal',
+        rotation: 0,
+        scale: 1,
+        flipX: false,
+        tilt: asset.type === 'cushion' ? 0.34 : undefined,
+        ...original,
+        id: createId('item3d'),
+        assetId: asset.id,
+      };
+      const isNew = !map.has(asset.id);
+      if (isNew) map.set(asset.id, asset);
+      const item = target
+        ? anchorItem({ ...base, ...target })
+        : findSpace([base], map, items, 'row', original)?.[0];
+      if (!item) {
+        if (isNew) map.delete(asset.id);
+        continue;
+      }
+      if (isNew) added.push(asset);
+      items.push(item);
+      selected = item.id;
+      count++;
+    }
+    if (count)
+      edit({
+        ...current,
+        goodsBox: added.length ? [...added, ...current.goodsBox] : current.goodsBox,
+        room: { ...current.room, placedItems: items },
+      });
+    if (count !== batch.length) warn(count ? `已摆放 ${count} 件，剩余谷子没有合适的空位` : noSpace);
+    return count;
+  }
+  async function demoState(keepCustom: boolean, harbor = false) {
+    const demo = await buildDefaultAnimeRoom(harbor);
+
+    const custom = keepCustom ? current.goodsBox.filter((a) => !a.id.startsWith('demo-')) : [];
+    return initial({ room: demo.roomState, goodsBox: [...custom, ...demo.goodsBox] });
+  }
+  async function hydrate(active: () => boolean) {
+    const result = await loadArchiveSafe();
+    if (!active()) return;
+    if (result.status === 'ok') {
+      current = initial(result.data.current);
+      slots = result.data.slots;
+      writable = true;
+    } else {
+      unreadable = result.status === 'error';
+      if (result.status !== 'empty') notice = result.message;
+      try {
+        const demo = await demoState(false, true);
+        if (!active()) return;
+        current = demo;
+      } catch {
+        if (!active()) return;
+        notice ??= '示例房间加载失败，可以稍后重新载入';
+      }
+      writable = result.status === 'empty';
+    }
+    hydrated = true;
+    notify();
+  }
+  function changeSlot(index: number, slot: Slot) {
+    return enqueue(async () => {
+      if (!Number.isInteger(index) || index < 0 || index >= slots.length || (!slot && !slots[index]))
+        return false;
+      const next = slots.slice();
+      next[index] = slot;
+      return persist(current, next);
+    });
+  }
+  const actions = {
+    dismissStorageNotice: () => {
+      notice = null;
+      notify();
+    },
+    beginEdit: () => {
+      gesture = 'started';
+    },
+    endEdit: () => {
+      gesture = 'idle';
+    },
+    undo: () => travel(past, future),
+    redo: () => travel(future, past),
+    saveSlot: (index: number, name: string) =>
+      changeSlot(index, { ...current, name: name.trim().slice(0, 24) || `我的房间 ${index + 1}` }),
+    deleteSlot: (index: number) => changeSlot(index, null),
+    loadSlot: (index: number) =>
+      enqueue(async () => {
+        const slot = slots[index];
+        if (!slot) return false;
+        selected = null;
+        edit(initial(slot));
+        return true;
+      }),
+    setAtmosphere: (atmosphere: AtmosphereMode) => patchRoom({ atmosphere }),
+    setRoomStyle: (roomStyle: RoomStyleId) => {
+      if (roomStyle === current.room.roomStyle) return;
+      const { bedding } = current.room;
+      const currentTheme = ROOM_STYLES[current.room.roomStyle],
+        next = ROOM_STYLES[roomStyle];
+      const palette = (theme: typeof currentTheme) => ({
+        duvetColor: theme.bedDuvet,
+        pillowColor: theme.pillowColor,
+        sheetColor: theme.bedSheet,
+      });
+      const automatic = [
+        DEFAULT_BEDDING,
+        palette(currentTheme),
+        { duvetColor: '#F6F1EA', sheetColor: '#C5D3C8', pillowColor: '#FAF7F2' },
+      ].some(
+        (p) =>
+          p.duvetColor === bedding.duvetColor &&
+          p.pillowColor === bedding.pillowColor &&
+          p.sheetColor === bedding.sheetColor,
+      );
+      patchRoom({
+        roomStyle,
+        bedding:
+          automatic && !bedding.duvetImageUrl && !bedding.pillowImageUrl
+            ? { ...bedding, ...palette(next) }
+            : bedding,
+      });
+    },
+    setOutdoorScene: (outdoorScene: OutdoorSceneId) => patchRoom({ outdoorScene }),
+    setMonitorWallpaper: (monitorWallpaper: string) => patchRoom({ monitorWallpaper }),
+    setDecor: (patch: Partial<Decor>) => patchRoom({ decor: { ...current.room.decor, ...patch } }),
+    setBedding: (patch: Partial<BeddingConfig>) =>
+      patchRoom({ bedding: { ...current.room.bedding, ...patch } }),
+    setAllow360Orbit: (value: boolean | ((old: boolean) => boolean)) => {
+      edit({
+        ...current,
+        allow360Orbit: typeof value === 'function' ? value(current.allow360Orbit) : value,
+      });
+    },
+    setLightboxImage(index: 0 | 1, url: string) {
+      const lightboxImages: [string, string] = [...current.room.lightboxImages];
+      lightboxImages[index] = url;
+      patchRoom({ lightboxImages });
+    },
+    setSelectedItemId(id: string | null) {
+      selected = id;
+      notify();
+    },
+    addGoodsAsset(asset: Omit<GoodsAsset, 'id' | 'createdAt'>) {
+      const saved = { ...asset, id: createId('asset'), createdAt: Date.now() };
+      edit({ ...current, goodsBox: [saved, ...current.goodsBox] });
+      return saved;
+    },
+    deleteGoodsAsset(id: string) {
+      edit({
+        ...current,
+        goodsBox: current.goodsBox.filter((a) => a.id !== id),
+        room: { ...current.room, placedItems: current.room.placedItems.filter((i) => i.assetId !== id) },
+      });
+    },
+    placeBatch: (batch: GoodsAsset[]) => place(batch),
+    placeGoodsInRoom: (asset: GoodsAsset, target?: Placement) =>
+      place([asset], target) ? selected : null,
+    duplicatePlacedItem(id: string) {
+      const item = current.room.placedItems.find((i) => i.id === id);
+      const asset = current.goodsBox.find((a) => a.id === item?.assetId);
+      return asset && place([asset], undefined, item) ? selected : null;
+    },
+    removePlacedItem: (id: string) =>
+      patchRoom({ placedItems: current.room.placedItems.filter((i) => i.id !== id) }),
+    updatePlacedItem(id: string, patch: Partial<Item>) {
+      update(id, (item) =>
+        patch.position || patch.surface
+          ? anchorItem({ ...item, anchor: undefined, shelf: undefined, ...patch })
+          : { ...item, ...patch },
+      );
+    },
+    scalePlacedItem: (id: string, delta: number) =>
+      update(id, (item) => ({
+        ...item,
+        scale: Math.max(0.3, Math.min(3, +(item.scale + delta).toFixed(2))),
+      })),
+    rotatePlacedItem: (id: string, delta: number) =>
+      update(id, (item) => ({ ...item, rotation: item.rotation + delta })),
+    toggleFlipX: (id: string) => update(id, (item) => ({ ...item, flipX: !item.flipX })),
+    toggleCushionTilt: (id: string) =>
+      update(id, (item) => ({ ...item, tilt: (item.tilt ?? 0.34) > 0.05 ? 0 : 0.34 })),
+    cyclePlacedSurface(id: string) {
+      const items = current.room.placedItems;
+      const original = items.find((i) => i.id === id);
+      if (!original) return false;
+      const next = findSpace(
+        [{ ...original, rotation: 0 }],
+        assets(),
+        items.filter((i) => i !== original),
+        'row',
+        original,
+        true,
+      );
+      if (!next) return warn(noSpace);
+      update(id, () => next[0]);
+      return true;
+    },
+    clearShelf(id: string) {
+      const items = current.room.placedItems;
+      const target = items.find((i) => i.id === id);
+      const shelf = target ? shelfId(target) : id;
+      const kept = items.filter((i) => shelfId(i) !== shelf);
+      if (kept.length < items.length) patchRoom({ placedItems: kept });
+      return items.length - kept.length;
+    },
+    arrangeItems(ids: string[], mode: Arrangement) {
+      const items = current.room.placedItems;
+      const byId = new Map(items.map((i) => [i.id, i]));
+      const unique = new Set(ids);
+      const group = [...unique].map((id) => byId.get(id)).filter((i): i is Item => !!i);
+      if (!group.length) return false;
+      const next = findSpace(
+        group,
+        assets(),
+        items.filter((i) => !unique.has(i.id)),
+        mode,
+        group[0],
+      );
+      if (!next) return warn(noSpace);
+      for (const item of next) byId.set(item.id, item);
+      patchRoom({ placedItems: [...byId.values()] });
+      return true;
+    },
+    async resetRoomOnly() {
+      selected = null;
+      edit({ ...initial(), goodsBox: current.goodsBox });
+      return (await flush()) ?? !unreadable;
+    },
+    resetAll: () =>
+      enqueue(async () => {
+        const next = initial();
+        if (unreadable || (writable && !(await persist(next, emptySlots())))) return false;
+        current = next;
+        slots = emptySlots();
+        selected = null;
+        past.length = future.length = 0;
+        gesture = 'idle';
+        notify();
+        return true;
+      }),
+    async restoreAnimeDemoRoom(harbor = false) {
+      const next = await demoState(true, harbor);
+      selected = null;
+      edit(next);
+    },
+  };
+  return {
+    hydrate,
+    flush,
+    view: () => ({
+      ...actions,
+      ...current.room,
+      goodsBox: current.goodsBox,
+      allow360Orbit: current.allow360Orbit,
+      selectedItemId: selected,
+      isHydrated: hydrated,
+      storageNotice: notice,
+      slotNames: slots.map((s) => s?.name ?? ''),
+      canUndo: !!past.length,
+      canRedo: !!future.length,
+    }),
+  };
 }
 
 export function useRoomStore() {
-  const [isHydrated, setIsHydrated] = useState(false);
-  const [atmosphere, setAtmosphere] = useState<AtmosphereMode>('afternoon');
-  const [roomStyle, setRoomStyle] = useState<RoomStyleId>('wood');
-  const [outdoorScene, setOutdoorScene] = useState<OutdoorSceneId>('city');
-  const [allow360Orbit, setAllow360Orbit] = useState(false);
-  const [monitorWallpaper, setMonitorWallpaper] = useState<string>(() =>
-    getDefaultMonitorWallpaper()
-  );
-  const [bedding, setBeddingState] = useState<BeddingConfig>(() => ({ ...DEFAULT_BEDDING }));
-  const [lightboxImages, setLightboxImages] = useState<[string, string]>(() =>
-    getDefaultLightboxImages()
-  );
-  const [goodsBox, setGoodsBox] = useState<GoodsAsset[]>([]);
-  const [placedItems, setPlacedItems] = useState<PlacedGoodsItem[]>([]);
-  const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
-  const [storageNotice, setStorageNotice] = useState<string | null>(null);
-  const canPersistRef = useRef(false);
-
+  const [, refresh] = useReducer((n) => n + 1, 0);
+  const [model] = useState(() => createRoomEditor(refresh));
   useEffect(() => {
     let active = true;
-    const applyDemoRoom = async (persistAllowed: boolean) => {
-      try {
-        const demo = await buildDefaultAnimeRoom();
-        if (!active) return;
-        setGoodsBox(demo.goodsBox);
-        setPlacedItems(demo.roomState.placedItems);
-        setAtmosphere(demo.roomState.atmosphere);
-        setRoomStyle(demo.roomState.roomStyle);
-        setOutdoorScene(demo.roomState.outdoorScene);
-        setMonitorWallpaper(demo.roomState.monitorWallpaper);
-        setBeddingState(demo.roomState.bedding);
-        setLightboxImages(demo.roomState.lightboxImages);
-        setSelectedItemId(null);
-      } catch (err) {
-        console.warn('Failed to build default anime room:', err);
-      } finally {
-        if (active) {
-          canPersistRef.current = persistAllowed;
-          setIsHydrated(true);
-        }
-      }
+    void model.hydrate(() => active);
+    const onHide = () => {
+      if (document.hidden) void model.flush();
     };
-
-    Promise.all([loadGoodsBoxSafe(), loadRoomStateSafe()]).then(
-      ([boxRes, roomRes]) => {
-        if (!active) return;
-
-        if (boxRes.status === 'error' || roomRes.status === 'error') {
-          // Do not overwrite unread/corrupt storage automatically (§3.7)
-          canPersistRef.current = false;
-          setStorageNotice(
-            boxRes.message || roomRes.message || '读取历史存档失败，已保留当前状态'
-          );
-          void applyDemoRoom(false);
-          return;
-        }
-
-        const isUnavailable =
-          boxRes.status === 'unavailable' ||
-          boxRes.status === 'version_too_low' ||
-          roomRes.status === 'unavailable' ||
-          roomRes.status === 'version_too_low';
-
-        if (isUnavailable) {
-          canPersistRef.current = false;
-          setStorageNotice(boxRes.message || roomRes.message || null);
-          void applyDemoRoom(false);
-          return;
-        }
-
-        const hasSavedBox = Boolean(boxRes.data && boxRes.data.length > 0);
-        const savedRoom = roomRes.data;
-        const hasSavedPlaced = Boolean(
-          savedRoom &&
-            Array.isArray(savedRoom.placedItems) &&
-            savedRoom.placedItems.length > 0
-        );
-
-        // Fresh visit or empty room -> seed curated Japanese anime ita-room!
-        if (!hasSavedBox && !hasSavedPlaced && !savedRoom) {
-          void applyDemoRoom(true);
-          return;
-        }
-
-        canPersistRef.current = true;
-        if (hasSavedBox) {
-          setGoodsBox(boxRes.data!);
-        }
-        if (savedRoom) {
-          if (savedRoom.atmosphere) setAtmosphere(savedRoom.atmosphere);
-          if (savedRoom.roomStyle) setRoomStyle(savedRoom.roomStyle);
-          if (savedRoom.outdoorScene) setOutdoorScene(savedRoom.outdoorScene);
-          if (savedRoom.monitorWallpaper)
-            setMonitorWallpaper(savedRoom.monitorWallpaper);
-          if (savedRoom.bedding)
-            setBeddingState({ ...DEFAULT_BEDDING, ...savedRoom.bedding });
-          if (
-            Array.isArray(savedRoom.lightboxImages) &&
-            savedRoom.lightboxImages.length === 2
-          ) {
-            setLightboxImages([
-              savedRoom.lightboxImages[0],
-              savedRoom.lightboxImages[1],
-            ]);
-          }
-          if (Array.isArray(savedRoom.placedItems)) {
-            setPlacedItems(savedRoom.placedItems);
-          }
-        }
-        setIsHydrated(true);
-      }
-    );
+    document.addEventListener('visibilitychange', onHide);
+    window.addEventListener('pagehide', model.flush);
     return () => {
       active = false;
+      document.removeEventListener('visibilitychange', onHide);
+      window.removeEventListener('pagehide', model.flush);
+      void model.flush();
     };
-  }, []);
-
-  const boxSaveTimer = useRef<number | null>(null);
-  useEffect(() => {
-    if (!isHydrated || !canPersistRef.current) return;
-    if (boxSaveTimer.current) window.clearTimeout(boxSaveTimer.current);
-    boxSaveTimer.current = window.setTimeout(() => {
-      saveGoodsBoxSafe(goodsBox).then((res) => {
-        if (!res.ok && res.message) {
-          setStorageNotice(res.message);
-        }
-      });
-    }, 320);
-    return () => {
-      if (boxSaveTimer.current) window.clearTimeout(boxSaveTimer.current);
-    };
-  }, [goodsBox, isHydrated]);
-
-  const roomSaveTimer = useRef<number | null>(null);
-  useEffect(() => {
-    if (!isHydrated || !canPersistRef.current) return;
-    if (roomSaveTimer.current) window.clearTimeout(roomSaveTimer.current);
-    roomSaveTimer.current = window.setTimeout(() => {
-      saveRoomStateSafe({
-        placedItems,
-        atmosphere,
-        roomStyle,
-        outdoorScene,
-        monitorWallpaper,
-        bedding,
-        lightboxImages,
-      }).then((res) => {
-        if (!res.ok && res.message) {
-          setStorageNotice(res.message);
-        }
-      });
-    }, 320);
-    return () => {
-      if (roomSaveTimer.current) window.clearTimeout(roomSaveTimer.current);
-    };
-  }, [
-    placedItems,
-    atmosphere,
-    roomStyle,
-    outdoorScene,
-    monitorWallpaper,
-    bedding,
-    lightboxImages,
-    isHydrated,
-  ]);
-
-  const assetMap = useMemo(() => {
-    return new Map(goodsBox.map((a) => [a.id, a]));
-  }, [goodsBox]);
-
-  const setBedding = useCallback((patch: Partial<BeddingConfig>) => {
-    setBeddingState((prev) => ({ ...prev, ...patch }));
-  }, []);
-
-  const setLightboxImage = useCallback((index: 0 | 1, url: string) => {
-    setLightboxImages((prev) => {
-      const next: [string, string] = [prev[0], prev[1]];
-      next[index] = url;
-      return next;
-    });
-  }, []);
-
-  const addGoodsAsset = useCallback((asset: Omit<GoodsAsset, 'id' | 'createdAt'>) => {
-    const newAsset: GoodsAsset = {
-      ...asset,
-      id: createId('asset'),
-      createdAt: Date.now(),
-    };
-    setGoodsBox((prev) => [newAsset, ...prev]);
-    return newAsset;
-  }, []);
-
-  const deleteGoodsAsset = useCallback((assetId: string) => {
-    setGoodsBox((prev) => prev.filter((a) => a.id !== assetId));
-    setPlacedItems((prev) => prev.filter((item) => item.assetId !== assetId));
-    setSelectedItemId(null);
-  }, []);
-
-  const placeGoodsInRoom = useCallback(
-    (
-      asset: GoodsAsset,
-      placement?: {
-        position: [number, number, number];
-        surface: PlacementSurface;
-        rotation?: number;
-        tilt?: number;
-      }
-    ) => {
-      let createdId = '';
-      setPlacedItems((prev) => {
-        const target = placement ?? getDefaultPlacement(asset, prev.length, prev);
-        const newItem: PlacedGoodsItem = {
-          id: createId('item3d'),
-          assetId: asset.id,
-          position: target.position,
-          surface: target.surface,
-          scale: 1,
-          rotation: target.rotation ?? 0,
-          flipX: false,
-          tilt: target.tilt ?? (asset.type === 'cushion' ? 0.34 : undefined),
-        };
-        createdId = newItem.id;
-        return [...prev, newItem];
-      });
-      if (createdId) {
-        setSelectedItemId(createdId);
-      }
-    },
-    []
-  );
-
-  const updatePlacedItem = useCallback(
-    (id: string, patch: Partial<PlacedGoodsItem>) => {
-      setPlacedItems((prev) =>
-        prev.map((item) => (item.id === id ? { ...item, ...patch } : item))
-      );
-    },
-    []
-  );
-
-  const removePlacedItem = useCallback((id: string) => {
-    setPlacedItems((prev) => prev.filter((item) => item.id !== id));
-    setSelectedItemId((cur) => (cur === id ? null : cur));
-  }, []);
-
-  const duplicatePlacedItem = useCallback((id: string) => {
-    let nextId = '';
-    setPlacedItems((prev) => {
-      const target = prev.find((it) => it.id === id);
-      if (!target) return prev;
-      const offset: [number, number, number] =
-        target.surface === 'wall-left'
-          ? [0, -0.06, 0.14]
-          : target.surface === 'wall-right' || target.surface === 'wall-back'
-            ? [0.14, -0.06, 0]
-            : [0.14, 0, 0.14];
-      const copy: PlacedGoodsItem = {
-        ...target,
-        id: createId('item3d'),
-        position: [
-          target.position[0] + offset[0],
-          target.position[1] + offset[1],
-          target.position[2] + offset[2],
-        ],
-      };
-      nextId = copy.id;
-      return [...prev, copy];
-    });
-    if (nextId) {
-      setSelectedItemId(nextId);
-    }
-  }, []);
-
-  const scalePlacedItem = useCallback((id: string, delta: number) => {
-    setPlacedItems((prev) =>
-      prev.map((it) =>
-        it.id === id
-          ? {
-              ...it,
-              scale: Math.max(0.3, Math.min(3.0, +(it.scale + delta).toFixed(2))),
-            }
-          : it
-      )
-    );
-  }, []);
-
-  const rotatePlacedItem = useCallback((id: string, deltaRad: number) => {
-    setPlacedItems((prev) =>
-      prev.map((it) =>
-        it.id === id ? { ...it, rotation: it.rotation + deltaRad } : it
-      )
-    );
-  }, []);
-
-  const cyclePlacedSurface = useCallback((id: string) => {
-    const order: PlacementSurface[] = ['horizontal', 'wall-left', 'wall-right'];
-    setPlacedItems((prev) =>
-      prev.map((it) => {
-        if (it.id !== id) return it;
-        const nextSurface = order[(order.indexOf(it.surface) + 1) % order.length];
-        return { ...it, surface: nextSurface };
-      })
-    );
-  }, []);
-
-  const toggleFlipX = useCallback((id: string) => {
-    setPlacedItems((prev) =>
-      prev.map((it) => (it.id === id ? { ...it, flipX: !it.flipX } : it))
-    );
-  }, []);
-
-  const toggleCushionTilt = useCallback((id: string) => {
-    setPlacedItems((prev) =>
-      prev.map((it) => {
-        if (it.id !== id) return it;
-        const cur = it.tilt ?? 0.34;
-        return { ...it, tilt: cur > 0.05 ? 0 : 0.34 };
-      })
-    );
-  }, []);
-
-  const resetRoomOnly = useCallback(async () => {
-    if (canPersistRef.current) {
-      await clearRoomOnlySafe();
-    }
-    setPlacedItems([]);
-    setAtmosphere('afternoon');
-    setRoomStyle('wood');
-    setOutdoorScene('city');
-    setMonitorWallpaper(getDefaultMonitorWallpaper());
-    setBeddingState({ ...DEFAULT_BEDDING });
-    setLightboxImages(getDefaultLightboxImages());
-    setSelectedItemId(null);
-  }, []);
-
-  const resetAll = useCallback(async () => {
-    if (canPersistRef.current) {
-      await clearAllStorageSafe();
-    }
-    setGoodsBox([]);
-    setPlacedItems([]);
-    setAtmosphere('afternoon');
-    setRoomStyle('wood');
-    setOutdoorScene('city');
-    setMonitorWallpaper(getDefaultMonitorWallpaper());
-    setBeddingState({ ...DEFAULT_BEDDING });
-    setLightboxImages(getDefaultLightboxImages());
-    setSelectedItemId(null);
-  }, []);
-
-  const restoreAnimeDemoRoom = useCallback(async () => {
-    const demo = await buildDefaultAnimeRoom();
-    setGoodsBox(demo.goodsBox);
-    setPlacedItems(demo.roomState.placedItems);
-    setAtmosphere(demo.roomState.atmosphere);
-    setRoomStyle(demo.roomState.roomStyle);
-    setOutdoorScene(demo.roomState.outdoorScene);
-    setMonitorWallpaper(demo.roomState.monitorWallpaper);
-    setBeddingState(demo.roomState.bedding);
-    setLightboxImages(demo.roomState.lightboxImages);
-    setSelectedItemId(null);
-  }, []);
-
-  return {
-    isHydrated,
-    storageNotice,
-    dismissStorageNotice: () => setStorageNotice(null),
-    atmosphere,
-    setAtmosphere,
-    roomStyle,
-    setRoomStyle,
-    outdoorScene,
-    setOutdoorScene,
-    allow360Orbit,
-    setAllow360Orbit,
-    monitorWallpaper,
-    setMonitorWallpaper,
-    bedding,
-    setBedding,
-    lightboxImages,
-    setLightboxImage,
-    goodsBox,
-    assetMap,
-    placedItems,
-    selectedItemId,
-    setSelectedItemId,
-    addGoodsAsset,
-    deleteGoodsAsset,
-    placeGoodsInRoom,
-    updatePlacedItem,
-    removePlacedItem,
-    duplicatePlacedItem,
-    scalePlacedItem,
-    rotatePlacedItem,
-    cyclePlacedSurface,
-    toggleFlipX,
-    toggleCushionTilt,
-    resetRoomOnly,
-    resetAll,
-    restoreAnimeDemoRoom,
-  };
+  }, [model]);
+  const view = model.view();
+  const assetMap = useMemo(() => new Map(view.goodsBox.map((a) => [a.id, a])), [view.goodsBox]);
+  return { ...view, assetMap };
 }

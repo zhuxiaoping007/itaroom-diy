@@ -87,7 +87,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   onClose,
 }) => {
   // Web PC Desktop Export state
-  const [webExportMode, setWebExportMode] = useState<'html' | 'png'>('html');
+  const [webExportMode, setWebExportMode] = useState<'html' | 'png'>(__TOY_BUILD__?'png':'html');
   const [resolution, setResolution] = useState<ExportResolution>('4k');
 
   // Shared & XHS state
@@ -134,7 +134,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   useEffect(() => {
     if (!isOpen) return;
     let cancelled = false;
-    const effectivePreset = __WEB_BUILD__ ? 'desktop-16x9' : preset;
+    const effectivePreset = preset;
     const timer = window.setTimeout(() => {
       onRenderPreview({
         preset: effectivePreset,
@@ -173,11 +173,11 @@ export const ExportModal: React.FC<ExportModalProps> = ({
       setIsBusy('web');
       try {
         const opts: WallpaperExportOptions = {
-          preset: 'desktop-16x9',
+          preset,
           resolution,
           bgColorTop,
           bgColorBottom,
-          rightOffset,
+          rightOffset:preset==='desktop-16x9'?rightOffset:0,
           useGoldenAngle,
         };
         if (webExportMode === 'html') {
@@ -202,9 +202,9 @@ export const ExportModal: React.FC<ExportModalProps> = ({
         >
           <div className="flex items-center justify-between">
             <div>
-              <h2 className="text-sm font-semibold text-[#18181B]">导出桌面壁纸</h2>
+              <h2 className="text-sm font-semibold text-[#18181B]">导出壁纸</h2>
               <p className="text-[11px] text-[#71717A]">
-                支持交互式 HTML 壁纸与 2K/4K 静态 PNG
+                {__TOY_BUILD__?'选择构图与图片比例':'支持交互式 HTML 壁纸与静态 PNG'}
               </p>
             </div>
             <button
@@ -217,9 +217,9 @@ export const ExportModal: React.FC<ExportModalProps> = ({
           </div>
 
           <div className="mt-3.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
-            <button
+            {!__TOY_BUILD__ && <button
               type="button"
-              onClick={() => setWebExportMode('html')}
+              onClick={() => {setWebExportMode('html');setPreset('desktop-16x9');setUseGoldenAngle(true)}}
               className={`flex items-start gap-3 rounded-xl border bg-white p-3 text-left transition ${
                 webExportMode === 'html'
                   ? 'border-[#18181B] ring-1 ring-[#18181B]'
@@ -239,7 +239,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                   锁定右侧视角，点击谷子可放大把玩
                 </p>
               </div>
-            </button>
+            </button>}
 
             <button
               type="button"
@@ -258,18 +258,22 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                   超清静态壁纸 (.png)
                 </span>
                 <p className="mt-0.5 text-[11px] leading-relaxed text-[#71717A]">
-                  2K / 4K 无损静态高清图片
+                  桌面、手机、笔记图
                 </p>
               </div>
             </button>
           </div>
 
+          {webExportMode==='png' && <div className="mt-3 flex flex-wrap gap-2">
+            {PRESET_LIST.map(p=><button key={p.id} onClick={()=>setPreset(p.id)} aria-pressed={p.id===preset}
+              className={'rounded-lg px-3 py-2 text-xs '+(p.id===preset?'bg-zinc-900 text-white':'border bg-white')}>{p.id==='xhs-3x4'?'笔记图 3:4':p.label}</button>)}
+          </div>}
           <div className="relative mt-3.5 aspect-video w-full overflow-hidden rounded-xl border border-[#ECECEF] bg-black/5">
             {previewUrl ? (
               <img
                 src={previewUrl}
                 alt="壁纸预览"
-                className="h-full w-full object-cover"
+                className="h-full w-full object-contain"
               />
             ) : (
               <div className="skeleton-shimmer flex h-full w-full items-center justify-center text-xs font-medium text-[#71717A]">
@@ -277,7 +281,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
               </div>
             )}
 
-            <div className="pointer-events-none absolute inset-y-3 left-3 flex w-[28%] flex-col justify-between rounded-lg border border-dashed border-white/55 bg-white/10 p-2.5 backdrop-blur-[1px]">
+            {preset==='desktop-16x9' && <div className="pointer-events-none absolute inset-y-3 left-3 flex w-[28%] flex-col justify-between rounded-lg border border-dashed border-white/55 bg-white/10 p-2.5 backdrop-blur-[1px]">
               <span className="inline-flex w-fit items-center gap-1 rounded-md bg-black/40 px-2 py-0.5 text-[10px] font-medium text-white">
                 <Monitor className="h-3 w-3" />
                 图标留白区
@@ -290,12 +294,12 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                   />
                 ))}
               </div>
-            </div>
+            </div>}
           </div>
 
           <div className="mt-3.5 grid grid-cols-1 gap-3 md:grid-cols-2">
             <div className="space-y-3 rounded-xl border border-[#ECECEF] bg-white p-3.5">
-              {webExportMode === 'png' ? (
+              {preset!=='desktop-16x9' ? <p className="text-xs">{preset==='xhs-3x4'?'1200 × 1600':'1080 × 1920'}</p> : webExportMode === 'png' ? (
                 <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
@@ -362,13 +366,13 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                 </div>
               )}
 
-              <div className="flex items-center gap-2.5">
+              {preset==='desktop-16x9' && <div className="flex items-center gap-2.5">
                 <span className="shrink-0 text-xs font-medium text-[#52525B]">
                   右偏比例
                 </span>
                 <input
                   type="range"
-                  min={0.08}
+                  min={0}
                   max={0.28}
                   step={0.01}
                   value={rightOffset}
@@ -378,7 +382,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                 <span className="w-9 text-right text-xs font-medium tabular-nums text-[#18181B]">
                   {Math.round(rightOffset * 100)}%
                 </span>
-              </div>
+              </div>}
             </div>
 
             <div className="flex flex-col justify-between rounded-xl border border-[#ECECEF] bg-white p-3.5">
@@ -457,7 +461,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                       ? '导出中...'
                       : webExportMode === 'html'
                         ? '导出 HTML'
-                        : `导出 ${resolution.toUpperCase()} PNG`}
+                        : preset==='desktop-16x9'?`导出 ${resolution.toUpperCase()} PNG`:'导出 PNG'}
                   </span>
                 </button>
               </div>

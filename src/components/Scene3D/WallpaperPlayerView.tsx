@@ -1,14 +1,12 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useRef, useEffect, useMemo, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { Bloom, EffectComposer, SSAO } from '@react-three/postprocessing';
+import { RoomEffects } from './RoomEffects';
+import { frameRoom } from '../../three/framing';
+import { Layout } from './FurnitureUnit';
 import * as THREE from 'three';
 import { ArrowLeft } from 'lucide-react';
 import { InteractiveWallpaperPayload } from '../../types/room';
-import {
-  CAM_FOV,
-  GOLDEN_CAM_POS,
-  GOLDEN_CAM_TARGET,
-} from '../../constants/roomConfig';
+import { CAM_FOV, GOLDEN_CAM_POS } from '../../constants/roomConfig';
 import { ROOM_STYLES } from '../../constants/roomStyles';
 import { computeSafeDpr } from '../../utils/webglCompat';
 import { RoomShell3D } from './RoomShell3D';
@@ -25,15 +23,13 @@ interface WallpaperPlayerViewProps {
 
 const LockedCameraRig: React.FC<{ rightOffset: number }> = ({ rightOffset }) => {
   const { camera, size } = useThree();
+  const start = useRef(new THREE.Vector3());
+  const target = useRef(new THREE.Vector3());
 
   useEffect(() => {
     const persp = camera as THREE.PerspectiveCamera;
-    persp.position.set(...GOLDEN_CAM_POS);
-    persp.lookAt(...GOLDEN_CAM_TARGET);
-    persp.aspect = size.width / Math.max(1, size.height);
-    const shiftX = -Math.round(size.width * rightOffset);
-    persp.setViewOffset(size.width, size.height, shiftX, 0, size.width, size.height);
-    persp.updateProjectionMatrix();
+    target.current = frameRoom(persp, size.width / Math.max(1, size.height), rightOffset);
+    start.current.copy(persp.position);
     return () => {
       persp.clearViewOffset();
     };
@@ -42,9 +38,9 @@ const LockedCameraRig: React.FC<{ rightOffset: number }> = ({ rightOffset }) => 
   // Subtle ambient camera micro-breathing (~0.015m) so the locked diorama feels alive
   useFrame((state) => {
     const t = state.clock.elapsedTime;
-    camera.position.x = GOLDEN_CAM_POS[0] + Math.sin(t * 0.45) * 0.018;
-    camera.position.y = GOLDEN_CAM_POS[1] + Math.cos(t * 0.35) * 0.012;
-    camera.lookAt(...GOLDEN_CAM_TARGET);
+    camera.position.x = start.current.x + Math.sin(t * 0.45) * 0.018;
+    camera.position.y = start.current.y + Math.cos(t * 0.35) * 0.012;
+    camera.lookAt(target.current);
   });
 
   return null;
@@ -58,14 +54,12 @@ const noop = () => {};
  * - Room cleanly positioned on the right side of the 16:9 screen (leaving left space for desktop icons)
  * - Hovering any goods highlights it; clicking opens the 3D Close-Up Playable Inspector!
  */
-export const WallpaperPlayerView: React.FC<WallpaperPlayerViewProps> = ({
-  payload,
-  onExitPreview,
-}) => {
+export const WallpaperPlayerView: React.FC<WallpaperPlayerViewProps> = ({ payload, onExitPreview }) => {
   const { roomState, assets, exportOptions } = payload;
+  const decor = roomState.decor ?? {};
   const [inspectedAssetId, setInspectedAssetId] = useState<string | null>(null);
   const [pageVisible, setPageVisible] = useState(() =>
-    typeof document !== 'undefined' ? document.visibilityState === 'visible' : true
+    typeof document !== 'undefined' ? document.visibilityState === 'visible' : true,
   );
 
   useEffect(() => {
@@ -79,19 +73,14 @@ export const WallpaperPlayerView: React.FC<WallpaperPlayerViewProps> = ({
       typeof window !== 'undefined'
         ? computeSafeDpr(window.innerWidth, window.innerHeight, 'smooth')
         : 1.5,
-    []
+    [],
   );
 
   const theme = ROOM_STYLES[roomState.roomStyle] ?? ROOM_STYLES.wood;
 
-  const assetMap = useMemo(
-    () => new Map(assets.map((a) => [a.id, a])),
-    [assets]
-  );
+  const assetMap = useMemo(() => new Map(assets.map((a) => [a.id, a])), [assets]);
 
-  const inspectedAsset = inspectedAssetId
-    ? assetMap.get(inspectedAssetId) ?? null
-    : null;
+  const inspectedAsset = inspectedAssetId ? (assetMap.get(inspectedAssetId) ?? null) : null;
 
   useEffect(() => {
     if (!onExitPreview) return;
@@ -109,10 +98,7 @@ export const WallpaperPlayerView: React.FC<WallpaperPlayerViewProps> = ({
   };
 
   return (
-    <div
-      style={bgStyle}
-      className="fixed inset-0 z-40 h-screen w-screen overflow-hidden select-none"
-    >
+    <div style={bgStyle} className="fixed inset-0 z-40 h-screen w-screen overflow-hidden select-none">
       <Canvas
         shadows
         frameloop={pageVisible && !inspectedAssetId ? 'always' : 'never'}
@@ -133,64 +119,52 @@ export const WallpaperPlayerView: React.FC<WallpaperPlayerViewProps> = ({
       >
         <LockedCameraRig rightOffset={exportOptions.rightOffset} />
 
-        <RoomLighting3D
-          atmosphere={roomState.atmosphere}
-          theme={theme}
-          outdoorScene={roomState.outdoorScene}
-        />
+        <Layout.Provider value={{ decor }}>
+          <RoomLighting3D
+            decor={decor}
+            items={roomState.placedItems}
+            high={window.innerWidth >= 1024}
+            atmosphere={roomState.atmosphere}
+            theme={theme}
+            outdoorScene={roomState.outdoorScene}
+          />
 
-        <RoomShell3D theme={theme} />
+          <RoomShell3D theme={theme} decor={decor} atmosphere={roomState.atmosphere} />
 
-        <OutdoorScenery3D
-          sceneId={roomState.outdoorScene}
-          atmosphere={roomState.atmosphere}
-        />
+          <OutdoorScenery3D sceneId={roomState.outdoorScene} atmosphere={roomState.atmosphere} />
 
-        <RoomFurniture3D
-          theme={theme}
-          atmosphere={roomState.atmosphere}
-          monitorWallpaper={roomState.monitorWallpaper}
-          bedding={roomState.bedding}
-          lightboxImages={roomState.lightboxImages}
-          onClickMonitor={noop}
-          onClickBed={noop}
-          onClickLightbox={noop}
-        />
+          <RoomFurniture3D
+            variants={decor.variants}
+            decor={decor}
+            theme={theme}
+            atmosphere={roomState.atmosphere}
+            monitorWallpaper={roomState.monitorWallpaper}
+            bedding={roomState.bedding}
+            lightboxImages={roomState.lightboxImages}
+            onClickMonitor={noop}
+            onClickBed={noop}
+            onClickLightbox={noop}
+          />
 
-        {roomState.placedItems.map((item) => {
-          const asset = assetMap.get(item.assetId);
-          if (!asset) return null;
-          return (
-            <PlacedGoods3D
-              key={item.id}
-              item={item}
-              asset={asset}
-              isSelected={false}
-              isPlayMode
-              onSelect={noop}
-              onInspect={(it) => setInspectedAssetId(it.assetId)}
-              onUpdate={noop}
-              onDragStateChange={noop}
-            />
-          );
-        })}
-
-        {typeof window !== 'undefined' && window.innerWidth >= 1024 && (
-          <EffectComposer enableNormalPass multisampling={0} stencilBuffer>
-            <SSAO
-              worldDistanceThreshold={0.9}
-              worldDistanceFalloff={0.35}
-              worldProximityThreshold={0.5}
-              worldProximityFalloff={0.2}
-              samples={8}
-              rings={3}
-              radius={0.16}
-              intensity={1.55}
-              luminanceInfluence={0.5}
-            />
-            <Bloom mipmapBlur luminanceThreshold={1.15} intensity={0.35} />
-          </EffectComposer>
-        )}
+          {roomState.placedItems.map((item) => {
+            const asset = assetMap.get(item.assetId);
+            if (!asset) return null;
+            return (
+              <PlacedGoods3D
+                key={item.id}
+                item={item}
+                asset={asset}
+                isSelected={false}
+                isPlayMode
+                onSelect={noop}
+                onInspect={(it) => setInspectedAssetId(it.assetId)}
+                onUpdate={noop}
+                onDragStateChange={noop}
+              />
+            );
+          })}
+        </Layout.Provider>
+        {window.innerWidth >= 1024 && <RoomEffects />}
       </Canvas>
 
       {/* Subtle hint on left only in in-app preview mode (zero chrome in exported desktop HTML!) */}
@@ -215,10 +189,7 @@ export const WallpaperPlayerView: React.FC<WallpaperPlayerViewProps> = ({
         </>
       )}
 
-      <GoodsInspectorModal
-        asset={inspectedAsset}
-        onClose={() => setInspectedAssetId(null)}
-      />
+      <GoodsInspectorModal asset={inspectedAsset} onClose={() => setInspectedAssetId(null)} />
     </div>
   );
 };

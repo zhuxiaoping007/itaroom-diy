@@ -147,11 +147,13 @@ function devRuntimeExportPlugin(): Plugin {
 
 export default defineConfig(({ command, mode }) => {
   const isXhs = mode === 'xhs';
+  const isToy = mode === 'toy';
 
   return {
     base: './',
     define: {
       __XHS_BUILD__: JSON.stringify(isXhs),
+      __TOY_BUILD__:JSON.stringify(isToy),
       __WEB_BUILD__: JSON.stringify(!isXhs),
     },
     resolve: {
@@ -175,14 +177,14 @@ export default defineConfig(({ command, mode }) => {
     plugins: [
       react(),
       ...(command === 'build'
-        ? [isXhs ? xhsClassicHtmlPlugin() : webStandaloneHtmlPlugin()]
+        ? [isXhs || isToy ? xhsClassicHtmlPlugin() : webStandaloneHtmlPlugin()]
         : [devRuntimeExportPlugin()]),
     ],
     build:
       command === 'build'
-        ? isXhs
+        ? isXhs || isToy
           ? {
-              outDir: 'dist',
+              outDir: isToy?'dist-toy':'dist',
               target: ['es2017', 'chrome61'],
               cssTarget: 'chrome61',
               sourcemap: false,
