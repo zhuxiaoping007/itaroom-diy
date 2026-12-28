@@ -13,7 +13,7 @@ import type { EffectComposer } from 'postprocessing';
 import { RoomEffects } from './RoomEffects';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import * as THREE from 'three';
-import { Compass, RotateCcw } from 'lucide-react';
+
 import {
   AtmosphereMode,
   BeddingConfig,
@@ -46,6 +46,7 @@ export interface RoomCanvas3DHandle {
 }
 
 interface SceneBridgeProps {
+  onCameraMove: () => void;
   decor: Decor;
   placedItems: PlacedGoodsItem[];
   composer: React.RefObject<EffectComposer>;
@@ -71,6 +72,7 @@ const SceneBridge: React.FC<SceneBridgeProps> = ({
   assetMap,
   allow360Orbit,
   isDraggingGoods,
+  onCameraMove,
   selectedItem,
   containerSize,
   onProjectSelected,
@@ -283,6 +285,7 @@ const SceneBridge: React.FC<SceneBridgeProps> = ({
   return (
     <OrbitControls
       ref={controlsRef}
+      onStart={onCameraMove}
       makeDefault
       enabled={!isDraggingGoods}
       enableDamping
@@ -308,9 +311,9 @@ interface RoomCanvas3DProps {
   outdoorScene: OutdoorSceneId;
   allow360Orbit: boolean;
   qualityTier: 'smooth' | 'high';
-  isCompact: boolean;
+  onCameraMove: () => void;
   paused?: boolean;
-  onToggle360Orbit: () => void;
+  onBlank: () => void;
   monitorWallpaper: string;
   bedding: BeddingConfig;
   lightboxImages: [string, string];
@@ -346,9 +349,9 @@ export const RoomCanvas3D = forwardRef<RoomCanvas3DHandle, RoomCanvas3DProps>(
       outdoorScene,
       allow360Orbit,
       qualityTier,
-      isCompact,
+      onCameraMove,
       paused = false,
-      onToggle360Orbit,
+      onBlank,
       monitorWallpaper,
       bedding,
       lightboxImages,
@@ -491,15 +494,6 @@ export const RoomCanvas3D = forwardRef<RoomCanvas3DHandle, RoomCanvas3DProps>(
       [placedItems, selectedItemId],
     );
 
-    const backdrop =
-      atmosphere === 'night'
-        ? ['#353852', '#10162a']
-        : atmosphere === 'sunset'
-          ? ['#ffe0bf', '#b28383']
-          : roomStyle === 'cyber'
-            ? ['#46466c', '#1c1f33']
-            : [theme.wallpaperBgTop, '#f5f1eb'];
-    const background = 'radial-gradient(ellipse at 53% 50%, ' + backdrop[0] + ', ' + backdrop[1] + ')';
     if (!webglSupported) {
       return (
         <div className="flex h-full w-full flex-1 items-center justify-center bg-[#F8F8FA] p-6 text-center">
@@ -516,7 +510,6 @@ export const RoomCanvas3D = forwardRef<RoomCanvas3DHandle, RoomCanvas3DProps>(
     return (
       <div
         ref={containerRef}
-        style={{ background }}
         onDragOver={(e) => {
           if (e.dataTransfer.types.includes('application/x-itaroom-asset')) {
             e.preventDefault();
@@ -563,7 +556,10 @@ export const RoomCanvas3D = forwardRef<RoomCanvas3DHandle, RoomCanvas3DProps>(
               false,
             );
           }}
-          onPointerMissed={() => onSelectItem(null)}
+          onPointerMissed={(event) => {
+            onSelectItem(null);
+            if (event.type === 'click' && !isFurnitureClickSuppressed()) onBlank();
+          }}
         >
           <Layout.Provider
             value={{
@@ -629,6 +625,7 @@ export const RoomCanvas3D = forwardRef<RoomCanvas3DHandle, RoomCanvas3DProps>(
             placedItems={placedItems}
             composer={composer}
             allow360Orbit={allow360Orbit}
+            onCameraMove={onCameraMove}
             isDraggingGoods={isDraggingGoods}
             selectedItem={selectedItem ? renderedItem(selectedItem, decor) : null}
             assetMap={assetMap}
@@ -676,36 +673,6 @@ export const RoomCanvas3D = forwardRef<RoomCanvas3DHandle, RoomCanvas3DProps>(
             onDuplicate={() => onDuplicatePlacedItem(selectedItem.id)}
             onRemove={() => onRemovePlacedItem(selectedItem.id)}
           />
-        )}
-
-        {/* Bottom-right Viewport Controls */}
-        {!isCompact && (
-          <div className="pointer-events-auto absolute bottom-4 right-4 z-20 flex items-center gap-0.5 rounded-xl border border-black/5 bg-white/85 px-1.5 py-1 shadow-[0_2px_12px_rgba(0,0,0,0.06)] backdrop-blur-md">
-            <button
-              type="button"
-              onClick={onToggle360Orbit}
-              className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[11px] font-medium transition ${
-                allow360Orbit
-                  ? 'bg-[#18181B] text-white'
-                  : 'text-[#52525B] hover:bg-black/5 hover:text-[#18181B]'
-              }`}
-              title="切换 360° 环绕观察"
-            >
-              <Compass className="h-3.5 w-3.5" />
-              <span>{allow360Orbit ? '360° 环绕' : '等轴锁定'}</span>
-            </button>
-
-            <div className="mx-0.5 h-3.5 w-px bg-black/10" />
-
-            <button
-              type="button"
-              onClick={() => bridgeRef.current?.resetCamera()}
-              className="flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[11px] font-medium text-[#52525B] transition hover:bg-black/5 hover:text-[#18181B]"
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-              <span>复位视角</span>
-            </button>
-          </div>
         )}
       </div>
     );

@@ -1,5 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react';
-import { createPortal } from 'react-dom';
+
 import { X } from 'lucide-react';
 
 interface DialogProps {
@@ -17,7 +17,7 @@ export function Dialog({ title, children, busy, onClose }: DialogProps) {
     else dialog.setAttribute('open', '');
     return () => dialog.close?.();
   }, []);
-  return createPortal(
+  return (
     <dialog
       className="studio-dialog pastel-scroll"
       ref={ref}
@@ -40,8 +40,7 @@ export function Dialog({ title, children, busy, onClose }: DialogProps) {
         </div>
         {children}
       </div>
-    </dialog>,
-    document.body
+    </dialog>
   );
 }
 

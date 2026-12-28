@@ -1,5 +1,6 @@
-import { useState } from 'react';
-import { Archive, Armchair, ChevronLeft, LayoutGrid, Paintbrush, Wand2 } from 'lucide-react';
+import { useState, useRef } from 'react';
+import { ChevronLeft, ChevronDown } from 'lucide-react';
+import { CraftIcon } from '../Studio/CraftIcons';
 import type { useRoomStore } from '../../hooks/useRoomStore';
 import type { FurnitureId, FurniturePose, GoodsAsset } from '../../types/room';
 import { triggerHaptic } from '../../utils/xhsBridge';
@@ -9,11 +10,11 @@ import { DecorPanel, FurniturePanel } from '../Studio/DecorPanel';
 import { DisplayPanel } from '../Studio/DisplayPanel';
 
 const tools = [
-  ['decor', '装修', Paintbrush],
-  ['furniture', '家具', Armchair],
-  ['workshop', '制作谷子', Wand2],
-  ['box', '谷子盒', Archive],
-  ['display', '陈列', LayoutGrid],
+  ['decor', '装修'],
+  ['furniture', '家具'],
+  ['workshop', '制作谷子'],
+  ['box', '谷子盒'],
+  ['display', '陈列'],
 ] as const;
 export type StudioTool = (typeof tools)[number][0];
 
@@ -44,6 +45,7 @@ export function SidebarContainer({
   onLocate,
   onToast,
 }: SidebarContainerProps) {
+  const touchStart = useRef(0);
   const [hasDraft, setHasDraft] = useState(false);
   function place(asset: GoodsAsset) {
     const id = store.placeGoodsInRoom(asset);
@@ -59,9 +61,10 @@ export function SidebarContainer({
   return (
     <aside className="studio-sidebar" data-tool={active || 'closed'}>
       <nav className="studio-tabs" aria-label="工作台">
-        {tools.map(([id, label, Icon]) => (
+        {tools.map(([id, label]) => (
           <button
             key={id}
+            aria-label={label}
             aria-expanded={active === id}
             title={active === id ? '收起' + label : label}
             onClick={() => {
@@ -69,21 +72,43 @@ export function SidebarContainer({
               onOpen(active === id ? null : id);
             }}
           >
-            <Icon />
-            {label}
+            <CraftIcon tool={id} />
+            <span>{label}</span>
+            {(id === 'box' || id === 'display') && (
+              <small aria-hidden="true">
+                {id === 'box' ? store.goodsBox.length : store.placedItems.length}
+              </small>
+            )}
           </button>
         ))}
-        {active && !isCompact && (
-          <button
-            className="studio-collapse"
-            aria-label="收起侧边栏"
-            title="收起侧边栏"
-            onClick={() => onOpen(null)}
-          >
-            <ChevronLeft />
-          </button>
-        )}
       </nav>
+      {active && isCompact && (
+        <button
+          className="studio-grab"
+          aria-label="收起面板"
+          onClick={() => onOpen(null)}
+          onPointerDown={(event) => {
+            touchStart.current = event.clientY;
+            event.currentTarget.setPointerCapture(event.pointerId);
+          }}
+          onPointerUp={(event) => {
+            if (event.clientY - touchStart.current > 24) onOpen(null);
+          }}
+        >
+          <i />
+          <ChevronDown />
+        </button>
+      )}
+      {active && !isCompact && (
+        <button
+          className="studio-collapse"
+          aria-label="收起侧边栏"
+          title="收起侧边栏"
+          onClick={() => onOpen(null)}
+        >
+          <ChevronLeft />
+        </button>
+      )}
 
       {hasDraft && (
         <div className="studio-workshop pastel-scroll" hidden={active !== 'workshop'}>
@@ -127,7 +152,7 @@ export function SidebarContainer({
                 onToast(
                   count === assets.length
                     ? '已摆入 ' + count + ' 件谷子'
-                    : '已摆入 ' + count + ' 件，另有 ' + (assets.length - count) + ' 件没有空位'
+                    : '已摆入 ' + count + ' 件，另有 ' + (assets.length - count) + ' 件没有空位',
                 );
                 if (count && isCompact) onOpen(null);
                 return count;

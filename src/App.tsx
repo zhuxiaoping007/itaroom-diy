@@ -1,5 +1,15 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BedDouble, Compass, Gauge, House, LampDesk, RotateCcw, Rows3 } from 'lucide-react';
+import {
+  CircleAlert,
+  Check,
+  BedDouble,
+  Compass,
+  Gauge,
+  House,
+  LampDesk,
+  RotateCcw,
+  Rows3,
+} from 'lucide-react';
 import { moveFurniture } from './three/layout';
 import { RoomSlots } from './components/Studio/RoomSlots';
 import './components/Studio/Studio.css';
@@ -30,7 +40,7 @@ function formatTimestamp(): string {
   const now = new Date();
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(
-    now.getHours()
+    now.getHours(),
   )}${pad(now.getMinutes())}`;
 }
 
@@ -49,8 +59,9 @@ export const App: React.FC = () => {
   const canvasRef = useRef<RoomCanvas3DHandle | null>(null);
 
   const [qualityTier, setQualityTier] = useState<'smooth' | 'high'>(() =>
-    typeof window !== 'undefined' && window.innerWidth < 1024 ? 'smooth' : 'high'
+    typeof window !== 'undefined' && window.innerWidth < 1024 ? 'smooth' : 'high',
   );
+  const [currentShot, setCurrentShot] = useState<CameraShot | null>('home');
   const [activeTool, setActiveTool] = useState<StudioTool | null>(isCompactLayout ? null : 'decor');
   const [furniture, setFurniture] = useState<FurnitureId>('desk');
   const [slotsOpen, setSlotsOpen] = useState(false);
@@ -63,7 +74,7 @@ export const App: React.FC = () => {
   const [resetModalOpen, setResetModalOpen] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [pageVisible, setPageVisible] = useState<boolean>(() =>
-    typeof document !== 'undefined' ? document.visibilityState === 'visible' : true
+    typeof document !== 'undefined' ? document.visibilityState === 'visible' : true,
   );
   const toastTimerRef = useRef<number | null>(null);
 
@@ -112,7 +123,7 @@ export const App: React.FC = () => {
         exportOptions,
       };
     },
-    [store]
+    [store],
   );
 
   const handleExportWebPng = useCallback(
@@ -133,7 +144,7 @@ export const App: React.FC = () => {
         showToast('导出 PNG 失败，请降低分辨率后重试。');
       }
     },
-    [showToast]
+    [showToast],
   );
 
   const handleExportWebHtml = useCallback(
@@ -146,21 +157,18 @@ export const App: React.FC = () => {
         showToast(err instanceof Error ? err.message : '导出交互式 HTML 失败');
       }
     },
-    [buildInteractivePayload, showToast]
+    [buildInteractivePayload, showToast],
   );
 
   const handleDropGoodsAsset = useCallback(
-    (
-      assetId: string,
-      placement?: { position: [number, number, number]; surface: PlacementSurface }
-    ) => {
+    (assetId: string, placement?: { position: [number, number, number]; surface: PlacementSurface }) => {
       const asset = store.assetMap.get(assetId);
       if (asset && store.placeGoodsInRoom(asset, placement)) {
         triggerHaptic('light');
         showToast(`已将「${asset.name}」吸附摆入 3D 房间`);
       }
     },
-    [store, showToast]
+    [store, showToast],
   );
 
   const desktopPreviewPayload = useMemo<InteractiveWallpaperPayload>(() => {
@@ -207,6 +215,7 @@ export const App: React.FC = () => {
   };
   const focus = (shot: CameraShot) => {
     store.setSelectedItemId(null);
+    setCurrentShot(shot);
     canvasRef.current?.focus(shot);
   };
   const afterRoomChange = () => {
@@ -245,6 +254,35 @@ export const App: React.FC = () => {
     return () => window.removeEventListener('keydown', keydown);
   }, [editingBlocked, store.selectedItemId, store.undo, store.redo]);
 
+  const viewControls = (
+    <nav className="studio-view" aria-label="视角设置">
+      <button
+        title="切换 360° 环绕"
+        aria-label="360° 环绕"
+        aria-pressed={store.allow360Orbit}
+        onClick={() => store.setAllow360Orbit((value) => !value)}
+      >
+        <Compass />
+        <span>{store.allow360Orbit ? '360° 环绕' : '等轴锁定'}</span>
+      </button>
+      <button title="复位视角" aria-label="复位视角" onClick={() => focus('home')}>
+        <RotateCcw />
+        <span>复位视角</span>
+      </button>
+      {isCompactLayout && (
+        <button
+          className="mobile-quality"
+          title="切换画质"
+          aria-label="切换画质"
+          aria-pressed={qualityTier === 'high'}
+          onClick={toggleQuality}
+        >
+          <Gauge />
+          <span>{qualityTier === 'high' ? '精致' : '流畅'}</span>
+        </button>
+      )}
+    </nav>
+  );
   if (!store.isHydrated)
     return (
       <div className="studio-loading" role="status">
@@ -253,8 +291,22 @@ export const App: React.FC = () => {
     );
 
   return (
-    <div className="studio-shell">
+    <div
+      className="studio-shell"
+      data-style={store.roomStyle}
+      data-atmosphere={store.atmosphere}
+      data-open={Boolean(activeTool)}
+    >
+      <div aria-hidden="true" className="studio-sky">
+        <i />
+        <i />
+        <i />
+        <i />
+        <i />
+        <i />
+      </div>
       <TopNavBar
+        mobileView={isCompactLayout ? viewControls : undefined}
         atmosphere={store.atmosphere}
         qualityTier={qualityTier}
         canUndo={store.canUndo}
@@ -265,7 +317,6 @@ export const App: React.FC = () => {
         onToggleQualityTier={toggleQuality}
         onOpenDesktopPreview={() => setDesktopPreviewOpen(true)}
         onOpenSlots={() => setSlotsOpen(true)}
-        onOpenReset={() => setResetModalOpen(true)}
         onOpenExport={() => setExportModalOpen(true)}
       />
 
@@ -296,6 +347,7 @@ export const App: React.FC = () => {
           onReset={() => setResetModalOpen(true)}
           onLocate={(id) => {
             store.setSelectedItemId(id);
+            setCurrentShot(null);
             canvasRef.current?.locate(id);
           }}
           onToast={showToast}
@@ -313,9 +365,11 @@ export const App: React.FC = () => {
             outdoorScene={store.outdoorScene}
             allow360Orbit={store.allow360Orbit}
             qualityTier={qualityTier}
-            isCompact={isCompactLayout}
+            onCameraMove={() => setCurrentShot(null)}
+            onBlank={() => {
+              if (isCompactLayout && activeTool && !store.selectedItemId) openTool(null);
+            }}
             paused={editingBlocked}
-            onToggle360Orbit={() => store.setAllow360Orbit((v) => !v)}
             monitorWallpaper={store.monitorWallpaper}
             bedding={store.bedding}
             lightboxImages={store.lightboxImages}
@@ -339,39 +393,17 @@ export const App: React.FC = () => {
           />
           <nav className="studio-shots" aria-label="快捷机位">
             {shots.map(([id, label, Icon]) => (
-              <button key={id} onClick={() => focus(id)}>
+              <button key={id} aria-pressed={currentShot === id} onClick={() => focus(id)}>
                 <Icon />
                 {label}
               </button>
             ))}
-            {isCompactLayout && (
-              <>
-                <button
-                  title="切换 360° 环绕"
-                  aria-label="360° 环绕"
-                  aria-pressed={store.allow360Orbit}
-                  onClick={() => store.setAllow360Orbit((value) => !value)}
-                >
-                  <Compass />
-                  {store.allow360Orbit ? '360°' : '等轴'}
-                </button>
-                <button
-                  title="复位视角"
-                  aria-label="复位视角"
-                  onClick={() => canvasRef.current?.resetCamera()}
-                >
-                  <RotateCcw />
-                </button>
-                <button title="切换画质" aria-label="切换画质" onClick={toggleQuality}>
-                  <Gauge />
-                  {qualityTier === 'high' ? '精致' : '流畅'}
-                </button>
-              </>
-            )}
           </nav>
+          {!isCompactLayout && viewControls}
         </div>
         {toastMsg && (
           <div className="studio-toast" role="status">
+            {/失败|无法|没有|不足|找不到/.test(toastMsg) ? <CircleAlert /> : <Check />}
             {toastMsg}
           </div>
         )}
@@ -439,7 +471,7 @@ export const App: React.FC = () => {
         onRestoreDemoRoom={async (harbor) => {
           await store.restoreAnimeDemoRoom(harbor);
           afterRoomChange();
-          showToast(harbor?'已换上月湾猫舍收藏':'已恢复日漫混搭陈列');
+          showToast(harbor ? '已换上月湾猫舍收藏' : '已恢复日漫混搭陈列');
         }}
         onResetRoomOnly={async () => {
           await store.resetRoomOnly();

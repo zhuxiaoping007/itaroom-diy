@@ -1,3 +1,4 @@
+import { Landscape, RoomThumbnail } from './Previews';
 import { useEffect, useRef, useState } from 'react';
 import {
   Armchair,
@@ -6,23 +7,18 @@ import {
   ArrowUpLeft,
   ArrowUpRight,
   BedDouble,
-  Building2,
   ChevronRight,
+  Check,
   Circle,
   Flower2,
   House,
   LampDesk,
-  MountainSnow,
   PanelsTopLeft,
   Paintbrush,
   RotateCcw,
   RotateCw,
   Rows3,
-  Hourglass,
   Table2,
-  Trees,
-  Waves,
-  Wheat,
 } from 'lucide-react';
 import type { useRoomStore } from '../../hooks/useRoomStore';
 import { ROOM_STYLES, OUTDOOR_SCENES, type RoomStyleTheme } from '../../constants/roomStyles';
@@ -31,14 +27,6 @@ import { origin } from '../../three/layout';
 import { InlineColorPicker } from '../Common/ColorPickerPopover';
 
 type Store = ReturnType<typeof useRoomStore>;
-const sceneIcons = {
-  forest: Trees,
-  city: Building2,
-  ocean: Waves,
-  plains: Wheat,
-  snow: MountainSnow,
-  desert: Hourglass,
-};
 const furniture = [
   ['desk', '书桌', LampDesk],
   ['chair', '椅子', Armchair],
@@ -72,16 +60,7 @@ const surfaces = {
 } as const;
 type Surface = keyof typeof surfaces;
 const surfaceKeys = Object.keys(surfaces) as Surface[];
-const palette = [
-  '#F9F4EA',
-  '#DBBE98',
-  '#A47858',
-  '#D67E77',
-  '#F0BDCD',
-  '#BCC9B3',
-  '#849DAA',
-  '#363B50',
-];
+const palette = ['#F9F4EA', '#DBBE98', '#A47858', '#D67E77', '#F0BDCD', '#BCC9B3', '#849DAA', '#363B50'];
 
 function Styles({
   selected,
@@ -99,19 +78,9 @@ function Styles({
           aria-pressed={selected === style.id}
           onClick={() => onChange(style.id)}
         >
-          <i
-            style={{
-              background:
-                'linear-gradient(120deg,' +
-                style.wallMain +
-                ' 38%,' +
-                style.woodPrimary +
-                ' 38% 69%,' +
-                style.badgeColor +
-                ' 69%)',
-            }}
-          />
-          {style.name}
+          <RoomThumbnail id={style.id} />
+          <span>{style.name}</span>
+          {selected === style.id && <Check />}
         </button>
       ))}
     </div>
@@ -167,68 +136,73 @@ function Materials({ theme, store }: { theme: RoomStyleTheme; store: Store }) {
           还原{label}
         </button>
       </div>
-      <div className="studio-grid grid-cols-4">
-        {surfaceKeys.map((id) => (
-          <button
-            key={id}
-            aria-pressed={surface === id}
-            onClick={() => {
-              setCustom(false);
-              setSurface(id);
-            }}
-          >
-            <i className="studio-dot" style={{ background: color(id) }} />
-            {surfaces[id].label}
-          </button>
-        ))}
-      </div>
-      <div
-        className="studio-grid mt-2"
-        style={{ gridTemplateColumns: 'repeat(' + Object.keys(patterns).length + ', 1fr)' }}
-      >
-        {Object.entries(patterns).map(([id, name]) => (
-          <button key={id} aria-pressed={activePattern === id} onClick={() => setDecor({ [key]: id })}>
-            <i className="studio-pattern" data-pattern={id} style={{ backgroundColor: current }} />
-            {name}
-          </button>
-        ))}
-      </div>
-      {activePattern !== 'none' && (
-        <>
-          <div className="studio-swatches">
-            {palette.map((hex) => (
-              <button
-                key={hex}
-                aria-pressed={current.toUpperCase() === hex}
-                title={hex}
-                aria-label={label + ' ' + hex}
-                onClick={() => changeColor(hex)}
-              >
-                <i style={{ background: hex }} />
-              </button>
-            ))}
+      <div className="studio-materials">
+        <div
+          className="studio-grid grid-cols-4 studio-parts"
+          style={{ '--choice': surfaceKeys.indexOf(surface) } as React.CSSProperties}
+        >
+          {surfaceKeys.map((id) => (
             <button
-              title={'自定义' + label + '颜色'}
-              aria-label={'自定义' + label + '颜色'}
-              aria-expanded={custom}
-              aria-pressed={custom}
-              onClick={() => setCustom(!custom)}
+              key={id}
+              aria-pressed={surface === id}
+              onClick={() => {
+                setCustom(false);
+                setSurface(id);
+              }}
             >
-              <Paintbrush />
+              <i className="studio-dot" style={{ background: color(id) }} />
+              {surfaces[id].label}
             </button>
-          </div>
-          {custom && (
-            <div ref={picker} className="studio-colors" onPointerDownCapture={beginEdit}>
-              <InlineColorPicker
-                color={current}
-                swatches={[]}
-                onChange={changeColor}
-                onClose={() => setCustom(false)}
-              />
+          ))}
+        </div>
+        <div
+          className="studio-grid studio-textures"
+          style={{ gridTemplateColumns: 'repeat(' + Object.keys(patterns).length + ', 1fr)' }}
+        >
+          {Object.entries(patterns).map(([id, name]) => (
+            <button key={id} aria-pressed={activePattern === id} onClick={() => setDecor({ [key]: id })}>
+              <i className="studio-pattern" data-pattern={id} style={{ backgroundColor: current }} />
+              {name}
+            </button>
+          ))}
+        </div>
+        {activePattern !== 'none' && (
+          <>
+            <div className="studio-swatches">
+              {palette.map((hex) => (
+                <button
+                  key={hex}
+                  aria-pressed={current.toUpperCase() === hex}
+                  title={hex}
+                  aria-label={label + ' ' + hex}
+                  onClick={() => changeColor(hex)}
+                >
+                  <i style={{ background: hex }} />
+                </button>
+              ))}
+              <button
+                title={'自定义' + label + '颜色'}
+                aria-label={'自定义' + label + '颜色'}
+                aria-expanded={custom}
+                aria-pressed={custom}
+                onClick={() => setCustom(!custom)}
+              >
+                <Paintbrush />
+              </button>
             </div>
-          )}
-        </>
-      )}
+            {custom && (
+              <div ref={picker} className="studio-colors" onPointerDownCapture={beginEdit}>
+                <InlineColorPicker
+                  color={current}
+                  swatches={[]}
+                  onChange={changeColor}
+                  onClose={() => setCustom(false)}
+                />
+              </div>
+            )}
+          </>
+        )}
+      </div>
     </section>
   );
 }
@@ -255,13 +229,27 @@ export function DecorPanel({
         <Styles selected={store.roomStyle} onChange={store.setRoomStyle} />
       </section>
       <Materials theme={ROOM_STYLES[store.roomStyle]} store={store} />
+      <button className="studio-link" onClick={onBedding}>
+        <span className="sheet-sample" style={{ backgroundColor: store.bedding.sheetColor }}>
+          <i style={{ backgroundColor: store.bedding.pillowColor }} />
+          <b
+            style={{
+              backgroundColor: store.bedding.duvetColor,
+              backgroundImage: store.bedding.duvetImageUrl
+                ? 'url("' + store.bedding.duvetImageUrl + '")'
+                : undefined,
+            }}
+          />
+        </span>
+        床品定制
+        <ChevronRight />
+      </button>
       <section>
         <div className="studio-heading">
           <h3>窗外景色</h3>
         </div>
-        <div className="studio-grid grid-cols-3">
+        <div className="studio-grid grid-cols-3 studio-skies">
           {Object.values(OUTDOOR_SCENES).map(({ id, name, desc }) => {
-            const Icon = sceneIcons[id];
             return (
               <button
                 key={id}
@@ -269,18 +257,14 @@ export function DecorPanel({
                 aria-pressed={store.outdoorScene === id}
                 onClick={() => store.setOutdoorScene(id)}
               >
-                <Icon />
-                {name}
+                <Landscape id={id} />
+                <span>{name}</span>
+                {store.outdoorScene === id && <Check />}
               </button>
             );
           })}
         </div>
       </section>
-      <button className="studio-link" onClick={onBedding}>
-        <BedDouble />
-        床品定制
-        <ChevronRight />
-      </button>
     </>
   );
 }
@@ -390,8 +374,7 @@ export function FurniturePanel({
           </div>
         </div>
         <small>
-          按全屋视角移动 · X {Math.round(pose.x * 100)} cm · Z {Math.round(pose.z * 100)} cm · {degrees}
-          °
+          按全屋视角移动 · X {Math.round(pose.x * 100)} cm · Z {Math.round(pose.z * 100)} cm · {degrees}°
         </small>
       </section>
       <section>

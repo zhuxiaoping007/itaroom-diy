@@ -566,7 +566,7 @@ export const InlineColorPicker: React.FC<InlineColorPickerProps> = ({
   return (
     <div
       onClick={(e) => e.stopPropagation()}
-      className="mt-1.5 space-y-2 rounded-lg border border-[#ECECEF] bg-[#F8F8FA] p-2 select-none"
+      className="mt-1.5 space-y-2 rounded-lg border border-studio-line bg-studio-soft p-2 select-none"
     >
       {/* Compact 2D Saturation x Value Square */}
       <div
@@ -609,7 +609,7 @@ export const InlineColorPicker: React.FC<InlineColorPickerProps> = ({
       >
         <div
           style={{ left: `${(hsv.h / 360) * 100}%` }}
-          className="pointer-events-none absolute -top-0.5 -bottom-0.5 w-2 -translate-x-1/2 rounded-sm border border-[#18181B]/70 bg-white shadow-sm"
+          className="pointer-events-none absolute -top-0.5 -bottom-0.5 w-2 -translate-x-1/2 rounded-sm border border-black/70 bg-white shadow-sm"
         />
       </div>
 
@@ -620,8 +620,8 @@ export const InlineColorPicker: React.FC<InlineColorPickerProps> = ({
             className="h-5 w-5 shrink-0 rounded border border-black/15"
             style={{ backgroundColor: currentHex }}
           />
-          <div className="flex items-center rounded-md border border-[#E4E4E7] bg-white px-1.5 py-0.5">
-            <span className="mr-0.5 text-[10px] font-medium text-[#8E8E93]">#</span>
+          <div className="flex items-center rounded-md border border-studio-line bg-studio-paper px-1.5 py-0.5">
+            <span className="mr-0.5 text-[10px] font-medium text-studio-secondary">#</span>
             <input
               type="text"
               maxLength={6}
@@ -632,7 +632,7 @@ export const InlineColorPicker: React.FC<InlineColorPickerProps> = ({
                 if (val.length === 6) commitRgb(hexToRgb(val));
               }}
               onBlur={() => setHexDraft(currentHex.replace('#', ''))}
-              className="w-[52px] bg-transparent font-mono text-[10px] font-medium text-[#18181B] outline-none"
+              className="w-[52px] bg-transparent font-mono text-[10px] font-medium text-studio-ink outline-none"
             />
           </div>
         </div>
@@ -646,7 +646,7 @@ export const InlineColorPicker: React.FC<InlineColorPickerProps> = ({
               title={sw.label ? `${sw.label} (${sw.hex})` : sw.hex}
               className={`h-3.5 w-3.5 rounded-full border transition hover:scale-110 ${
                 currentHex === sw.hex.toUpperCase()
-                  ? 'border-[#18181B] ring-1 ring-[#18181B] ring-offset-1'
+                  ? 'border-studio-accent ring-1 ring-studio-accent ring-offset-1'
                   : 'border-black/15'
               }`}
               style={{ backgroundColor: sw.hex }}
@@ -656,11 +656,11 @@ export const InlineColorPicker: React.FC<InlineColorPickerProps> = ({
       </div>
 
       {onClose && (
-        <div className="flex justify-end border-t border-[#ECECEF] pt-1.5">
+        <div className="flex justify-end border-t border-studio-line pt-1.5">
           <button
             type="button"
             onClick={onClose}
-            className="rounded-md bg-[#18181B] px-2.5 py-0.5 text-[10px] font-medium text-white transition hover:bg-[#27272A]"
+            className="rounded-md bg-studio-brand px-2.5 py-0.5 text-[10px] font-medium text-white transition hover:brightness-110"
           >
             完成
           </button>

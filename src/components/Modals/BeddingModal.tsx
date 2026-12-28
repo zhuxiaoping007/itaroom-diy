@@ -54,17 +54,17 @@ export const BeddingModal: React.FC<BeddingModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="pastel-scroll max-h-[88vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-[#ECECEF] bg-[#F8F8FA] p-5 shadow-xl"
+        className="pastel-scroll max-h-[88vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-studio-line bg-studio-soft p-5 shadow-xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#F1F2F6] text-[#18181B]">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-studio-soft text-studio-ink">
               <BedDouble className="h-4 w-4" />
             </div>
             <div>
-              <h2 className="text-sm font-semibold text-[#18181B]">床品定制</h2>
-              <p className="text-[11px] text-[#71717A]">
+              <h2 className="text-sm font-semibold text-studio-ink">床品定制</h2>
+              <p className="text-[11px] text-studio-secondary">
                 调整配色、织物纹理与印花图案
               </p>
             </div>
@@ -72,7 +72,7 @@ export const BeddingModal: React.FC<BeddingModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="flex h-7 w-7 items-center justify-center rounded-lg text-[#71717A] transition hover:bg-[#F1F2F6] hover:text-[#18181B]"
+            className="flex h-7 w-7 items-center justify-center rounded-lg text-studio-secondary transition hover:bg-studio-soft hover:text-studio-ink"
           >
             <X className="h-4 w-4" />
           </button>
@@ -80,7 +80,7 @@ export const BeddingModal: React.FC<BeddingModalProps> = ({
 
         <div className="mt-4 space-y-3">
           {/* 1. Independent Part Colors */}
-          <div className="space-y-2.5 rounded-xl border border-[#ECECEF] bg-white p-3.5">
+          <div className="space-y-2.5 rounded-xl border border-studio-line bg-studio-paper p-3.5">
             {(
               [
                 { key: 'duvetColor', label: '被套' },
@@ -89,7 +89,7 @@ export const BeddingModal: React.FC<BeddingModalProps> = ({
               ] as const
             ).map(({ key, label }) => (
               <div key={key} className="flex items-center justify-between gap-2">
-                <span className="text-xs font-medium text-[#18181B]">{label}</span>
+                <span className="text-xs font-medium text-studio-ink">{label}</span>
                 <div className="flex items-center gap-1.5">
                   {COLOR_SWATCHES.map((sw) => {
                     const active = bedding[key].toLowerCase() === sw.hex.toLowerCase();
@@ -102,7 +102,7 @@ export const BeddingModal: React.FC<BeddingModalProps> = ({
                         style={{ backgroundColor: sw.hex }}
                         className={`flex h-5 w-5 items-center justify-center rounded-full border transition ${
                           active
-                            ? 'scale-110 border-[#18181B] ring-1 ring-[#18181B] ring-offset-1'
+                            ? 'scale-110 border-studio-accent ring-1 ring-studio-accent ring-offset-1'
                             : 'border-black/15 hover:scale-105'
                         }`}
                       >
@@ -111,7 +111,7 @@ export const BeddingModal: React.FC<BeddingModalProps> = ({
                             className={`h-3 w-3 ${
                               sw.hex.toLowerCase() === '#555a64'
                                 ? 'text-white'
-                                : 'text-[#18181B]'
+                                : 'text-studio-ink'
                             }`}
                           />
                         )}
@@ -122,7 +122,7 @@ export const BeddingModal: React.FC<BeddingModalProps> = ({
                     type="color"
                     value={bedding[key]}
                     onChange={(e) => onChangeBedding({ [key]: e.target.value })}
-                    className="h-5 w-6 cursor-pointer rounded border border-[#E4E4E7] bg-transparent p-0"
+                    className="h-5 w-6 cursor-pointer rounded border border-studio-line bg-transparent p-0"
                     title="自定义颜色"
                   />
                 </div>
@@ -131,8 +131,8 @@ export const BeddingModal: React.FC<BeddingModalProps> = ({
           </div>
 
           {/* 2. Fabric Preset Pattern */}
-          <div className="rounded-xl border border-[#ECECEF] bg-white p-3.5">
-            <span className="mb-2 block text-[11px] font-medium text-[#71717A]">
+          <div className="rounded-xl border border-studio-line bg-studio-paper p-3.5">
+            <span className="mb-2 block text-[11px] font-medium text-studio-secondary">
               织物纹理
             </span>
             <div className="grid grid-cols-3 gap-1.5">
@@ -149,8 +149,8 @@ export const BeddingModal: React.FC<BeddingModalProps> = ({
                   onClick={() => onChangeBedding({ presetPattern: pat.id })}
                   className={`rounded-md py-1.5 text-xs font-medium transition ${
                     bedding.presetPattern === pat.id
-                      ? 'bg-[#18181B] text-white'
-                      : 'bg-[#F1F2F6] text-[#52525B] hover:text-[#18181B]'
+                      ? 'bg-studio-tint text-studio-active'
+                      : 'bg-studio-soft text-studio-ink hover:text-studio-ink'
                   }`}
                 >
                   {pat.label}
@@ -160,9 +160,9 @@ export const BeddingModal: React.FC<BeddingModalProps> = ({
           </div>
 
           {/* 3. Custom Anime Print Upload & GoodsBox Picker */}
-          <div className="space-y-3 rounded-xl border border-[#ECECEF] bg-white p-3.5">
+          <div className="space-y-3 rounded-xl border border-studio-line bg-studio-paper p-3.5">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-medium text-[#71717A]">
+              <span className="text-[11px] font-medium text-studio-secondary">
                 印花图案
               </span>
               {(bedding.duvetImageUrl || bedding.pillowImageUrl) && (
@@ -208,7 +208,7 @@ export const BeddingModal: React.FC<BeddingModalProps> = ({
               <button
                 type="button"
                 onClick={() => duvetInputRef.current?.click()}
-                className="flex items-center justify-center gap-1.5 rounded-lg border border-dashed border-[#D4D4D8] bg-[#F8F8FA] py-2 text-xs font-medium text-[#18181B] transition hover:border-[#18181B] hover:bg-white"
+                className="flex items-center justify-center gap-1.5 rounded-lg border border-dashed border-studio-line bg-studio-soft py-2 text-xs font-medium text-studio-ink transition hover:border-studio-accent hover:bg-studio-paper"
               >
                 <Upload className="h-3.5 w-3.5" />
                 <span>上传被套图</span>
@@ -216,7 +216,7 @@ export const BeddingModal: React.FC<BeddingModalProps> = ({
               <button
                 type="button"
                 onClick={() => pillowInputRef.current?.click()}
-                className="flex items-center justify-center gap-1.5 rounded-lg border border-dashed border-[#D4D4D8] bg-[#F8F8FA] py-2 text-xs font-medium text-[#18181B] transition hover:border-[#18181B] hover:bg-white"
+                className="flex items-center justify-center gap-1.5 rounded-lg border border-dashed border-studio-line bg-studio-soft py-2 text-xs font-medium text-studio-ink transition hover:border-studio-accent hover:bg-studio-paper"
               >
                 <Upload className="h-3.5 w-3.5" />
                 <span>上传枕套图</span>
@@ -225,14 +225,14 @@ export const BeddingModal: React.FC<BeddingModalProps> = ({
 
             {/* Print Mode + Scale */}
             <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-              <div className="flex rounded-lg bg-[#F1F2F6] p-0.5">
+              <div className="flex rounded-lg bg-studio-soft p-0.5">
                 <button
                   type="button"
                   onClick={() => onChangeBedding({ printMode: 'single' })}
                   className={`rounded-md px-2.5 py-1 text-[11px] font-medium transition ${
                     bedding.printMode === 'single'
-                      ? 'bg-[#18181B] text-white'
-                      : 'text-[#52525B] hover:text-[#18181B]'
+                      ? 'bg-studio-tint text-studio-active'
+                      : 'text-studio-ink hover:text-studio-ink'
                   }`}
                 >
                   单幅居中
@@ -242,8 +242,8 @@ export const BeddingModal: React.FC<BeddingModalProps> = ({
                   onClick={() => onChangeBedding({ printMode: 'tile' })}
                   className={`rounded-md px-2.5 py-1 text-[11px] font-medium transition ${
                     bedding.printMode === 'tile'
-                      ? 'bg-[#18181B] text-white'
-                      : 'text-[#52525B] hover:text-[#18181B]'
+                      ? 'bg-studio-tint text-studio-active'
+                      : 'text-studio-ink hover:text-studio-ink'
                   }`}
                 >
                   平铺
@@ -251,7 +251,7 @@ export const BeddingModal: React.FC<BeddingModalProps> = ({
               </div>
 
               <div className="flex items-center gap-2">
-                <span className="text-[11px] font-medium text-[#71717A]">缩放</span>
+                <span className="text-[11px] font-medium text-studio-secondary">缩放</span>
                 <input
                   type="range"
                   min={0.5}
@@ -263,7 +263,7 @@ export const BeddingModal: React.FC<BeddingModalProps> = ({
                   }
                   className="pastel-slider w-24"
                 />
-                <span className="w-8 text-right text-[11px] font-medium tabular-nums text-[#52525B]">
+                <span className="w-8 text-right text-[11px] font-medium tabular-nums text-studio-ink">
                   {bedding.printScale.toFixed(1)}x
                 </span>
               </div>
@@ -271,8 +271,8 @@ export const BeddingModal: React.FC<BeddingModalProps> = ({
 
             {/* Pick directly from Goods Box */}
             {goodsBox.length > 0 && (
-              <div className="border-t border-[#ECECEF] pt-2.5">
-                <span className="mb-1.5 block text-[11px] font-medium text-[#71717A]">
+              <div className="border-t border-studio-line pt-2.5">
+                <span className="mb-1.5 block text-[11px] font-medium text-studio-secondary">
                   从谷子盒选图
                 </span>
                 <div className="flex gap-2 overflow-x-auto pb-1">
@@ -284,7 +284,7 @@ export const BeddingModal: React.FC<BeddingModalProps> = ({
                         onChangeBedding({ duvetImageUrl: asset.imageDataUrl })
                       }
                       title={asset.name}
-                      className="h-11 w-11 shrink-0 overflow-hidden rounded-lg border border-[#ECECEF] bg-[#F8F8FA] p-0.5 transition hover:border-[#18181B]"
+                      className="h-11 w-11 shrink-0 overflow-hidden rounded-lg border border-studio-line bg-studio-soft p-0.5 transition hover:border-studio-accent"
                     >
                       <img
                         src={asset.imageDataUrl}
@@ -303,7 +303,7 @@ export const BeddingModal: React.FC<BeddingModalProps> = ({
           <button
             type="button"
             onClick={() => onChangeBedding({ ...DEFAULT_BEDDING })}
-            className="flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium text-[#52525B] transition hover:bg-[#F1F2F6] hover:text-[#18181B]"
+            className="flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium text-studio-ink transition hover:bg-studio-soft hover:text-studio-ink"
           >
             <RotateCcw className="h-3.5 w-3.5" />
             <span>恢复默认</span>
@@ -311,7 +311,7 @@ export const BeddingModal: React.FC<BeddingModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg bg-[#18181B] px-4 py-2 text-xs font-medium text-white transition hover:bg-[#27272A]"
+            className="rounded-lg bg-studio-brand px-4 py-2 text-xs font-medium text-white transition hover:brightness-110"
           >
             完成
           </button>

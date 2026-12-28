@@ -197,20 +197,20 @@ export const ExportModal: React.FC<ExportModalProps> = ({
         onClick={onClose}
       >
         <div
-          className="pastel-scroll max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-[#ECECEF] bg-[#F8F8FA] p-5 shadow-xl"
+          className="pastel-scroll max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-studio-line bg-studio-soft p-5 shadow-xl"
           onClick={(e) => e.stopPropagation()}
         >
           <div className="flex items-center justify-between">
             <div>
-              <h2 className="text-sm font-semibold text-[#18181B]">导出壁纸</h2>
-              <p className="text-[11px] text-[#71717A]">
+              <h2 className="text-sm font-semibold text-studio-ink">导出壁纸</h2>
+              <p className="text-[11px] text-studio-secondary">
                 {__TOY_BUILD__?'选择构图与图片比例':'支持交互式 HTML 壁纸与静态 PNG'}
               </p>
             </div>
             <button
               type="button"
               onClick={onClose}
-              className="flex h-7 w-7 items-center justify-center rounded-lg text-[#71717A] transition hover:bg-[#F1F2F6] hover:text-[#18181B]"
+              className="flex h-7 w-7 items-center justify-center rounded-lg text-studio-secondary transition hover:bg-studio-soft hover:text-studio-ink"
             >
               <X className="h-4 w-4" />
             </button>
@@ -220,22 +220,22 @@ export const ExportModal: React.FC<ExportModalProps> = ({
             {!__TOY_BUILD__ && <button
               type="button"
               onClick={() => {setWebExportMode('html');setPreset('desktop-16x9');setUseGoldenAngle(true)}}
-              className={`flex items-start gap-3 rounded-xl border bg-white p-3 text-left transition ${
+              className={`flex items-start gap-3 rounded-xl border bg-studio-paper p-3 text-left transition ${
                 webExportMode === 'html'
-                  ? 'border-[#18181B] ring-1 ring-[#18181B]'
-                  : 'border-[#ECECEF] hover:border-[#A1A1AA]'
+                  ? 'border-studio-accent ring-1 ring-studio-accent'
+                  : 'border-studio-line hover:border-studio-accent'
               }`}
             >
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#18181B] text-white">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-studio-tint text-studio-active">
                 <FileCode2 className="h-4 w-4" />
               </div>
               <div>
                 <div className="flex items-center gap-1.5">
-                  <span className="text-xs font-semibold text-[#18181B]">
+                  <span className="text-xs font-semibold text-studio-ink">
                     交互式动态壁纸 (.html)
                   </span>
                 </div>
-                <p className="mt-0.5 text-[11px] leading-relaxed text-[#71717A]">
+                <p className="mt-0.5 text-[11px] leading-relaxed text-studio-secondary">
                   锁定右侧视角，点击谷子可放大把玩
                 </p>
               </div>
@@ -244,20 +244,20 @@ export const ExportModal: React.FC<ExportModalProps> = ({
             <button
               type="button"
               onClick={() => setWebExportMode('png')}
-              className={`flex items-start gap-3 rounded-xl border bg-white p-3 text-left transition ${
+              className={`flex items-start gap-3 rounded-xl border bg-studio-paper p-3 text-left transition ${
                 webExportMode === 'png'
-                  ? 'border-[#18181B] ring-1 ring-[#18181B]'
-                  : 'border-[#ECECEF] hover:border-[#A1A1AA]'
+                  ? 'border-studio-accent ring-1 ring-studio-accent'
+                  : 'border-studio-line hover:border-studio-accent'
               }`}
             >
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#F1F2F6] text-[#18181B]">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-studio-soft text-studio-ink">
                 <ImageIcon className="h-4 w-4" />
               </div>
               <div>
-                <span className="text-xs font-semibold text-[#18181B]">
+                <span className="text-xs font-semibold text-studio-ink">
                   超清静态壁纸 (.png)
                 </span>
-                <p className="mt-0.5 text-[11px] leading-relaxed text-[#71717A]">
+                <p className="mt-0.5 text-[11px] leading-relaxed text-studio-secondary">
                   桌面、手机、笔记图
                 </p>
               </div>
@@ -266,9 +266,9 @@ export const ExportModal: React.FC<ExportModalProps> = ({
 
           {webExportMode==='png' && <div className="mt-3 flex flex-wrap gap-2">
             {PRESET_LIST.map(p=><button key={p.id} onClick={()=>setPreset(p.id)} aria-pressed={p.id===preset}
-              className={'rounded-lg px-3 py-2 text-xs '+(p.id===preset?'bg-zinc-900 text-white':'border bg-white')}>{p.id==='xhs-3x4'?'笔记图 3:4':p.label}</button>)}
+              className={'rounded-lg px-3 py-2 text-xs '+(p.id===preset?'bg-studio-brand text-white':'border bg-studio-paper')}>{p.id==='xhs-3x4'?'笔记图 3:4':p.label}</button>)}
           </div>}
-          <div className="relative mt-3.5 aspect-video w-full overflow-hidden rounded-xl border border-[#ECECEF] bg-black/5">
+          <div className="relative mt-3.5 aspect-video w-full overflow-hidden rounded-xl border border-studio-line bg-black/5">
             {previewUrl ? (
               <img
                 src={previewUrl}
@@ -276,7 +276,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                 className="h-full w-full object-contain"
               />
             ) : (
-              <div className="skeleton-shimmer flex h-full w-full items-center justify-center text-xs font-medium text-[#71717A]">
+              <div className="skeleton-shimmer flex h-full w-full items-center justify-center text-xs font-medium text-studio-secondary">
                 渲染预览中...
               </div>
             )}
@@ -298,7 +298,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
           </div>
 
           <div className="mt-3.5 grid grid-cols-1 gap-3 md:grid-cols-2">
-            <div className="space-y-3 rounded-xl border border-[#ECECEF] bg-white p-3.5">
+            <div className="space-y-3 rounded-xl border border-studio-line bg-studio-paper p-3.5">
               {preset!=='desktop-16x9' ? <p className="text-xs">{preset==='xhs-3x4'?'1200 × 1600':'1080 × 1920'}</p> : webExportMode === 'png' ? (
                 <div className="grid grid-cols-2 gap-2">
                   <button
@@ -306,12 +306,12 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                     onClick={() => setResolution('2k')}
                     className={`rounded-lg border p-2 text-left transition ${
                       resolution === '2k'
-                        ? 'border-[#18181B] bg-[#F8F8FA] ring-1 ring-[#18181B]'
-                        : 'border-[#ECECEF] hover:border-[#A1A1AA]'
+                        ? 'border-studio-accent bg-studio-soft ring-1 ring-studio-accent'
+                        : 'border-studio-line hover:border-studio-accent'
                     }`}
                   >
-                    <span className="text-[10px] font-medium text-[#71717A]">2K QHD</span>
-                    <div className="text-sm font-semibold text-[#18181B]">2560 × 1440</div>
+                    <span className="text-[10px] font-medium text-studio-secondary">2K QHD</span>
+                    <div className="text-sm font-semibold text-studio-ink">2560 × 1440</div>
                   </button>
 
                   <button
@@ -319,34 +319,34 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                     onClick={() => setResolution('4k')}
                     className={`rounded-lg border p-2 text-left transition ${
                       resolution === '4k'
-                        ? 'border-[#18181B] bg-[#F8F8FA] ring-1 ring-[#18181B]'
-                        : 'border-[#ECECEF] hover:border-[#A1A1AA]'
+                        ? 'border-studio-accent bg-studio-soft ring-1 ring-studio-accent'
+                        : 'border-studio-line hover:border-studio-accent'
                     }`}
                   >
-                    <span className="text-[10px] font-medium text-[#71717A]">4K UHD</span>
-                    <div className="text-sm font-semibold text-[#18181B]">3840 × 2160</div>
+                    <span className="text-[10px] font-medium text-studio-secondary">4K UHD</span>
+                    <div className="text-sm font-semibold text-studio-ink">3840 × 2160</div>
                   </button>
                 </div>
               ) : (
-                <p className="text-[11px] leading-relaxed text-[#71717A]">
+                <p className="text-[11px] leading-relaxed text-studio-secondary">
                   导出为单文件自包含 HTML，可直接浏览器打开或导入 Wallpaper Engine / Lively Wallpaper。
                 </p>
               )}
 
               {webExportMode === 'png' && (
                 <div className="flex items-center justify-between gap-2">
-                  <span className="flex items-center gap-1 text-xs font-medium text-[#52525B]">
+                  <span className="flex items-center gap-1 text-xs font-medium text-studio-ink">
                     <Camera className="h-3.5 w-3.5" />
                     <span>视角</span>
                   </span>
-                  <div className="flex rounded-lg bg-[#F1F2F6] p-0.5">
+                  <div className="flex rounded-lg bg-studio-soft p-0.5">
                     <button
                       type="button"
                       onClick={() => setUseGoldenAngle(true)}
                       className={`rounded-md px-2.5 py-1 text-[11px] font-medium transition ${
                         useGoldenAngle
-                          ? 'bg-[#18181B] text-white'
-                          : 'text-[#52525B] hover:text-[#18181B]'
+                          ? 'bg-studio-tint text-studio-active'
+                          : 'text-studio-ink hover:text-studio-ink'
                       }`}
                     >
                       等轴视角
@@ -356,8 +356,8 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                       onClick={() => setUseGoldenAngle(false)}
                       className={`rounded-md px-2.5 py-1 text-[11px] font-medium transition ${
                         !useGoldenAngle
-                          ? 'bg-[#18181B] text-white'
-                          : 'text-[#52525B] hover:text-[#18181B]'
+                          ? 'bg-studio-tint text-studio-active'
+                          : 'text-studio-ink hover:text-studio-ink'
                       }`}
                     >
                       当前视角
@@ -367,7 +367,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
               )}
 
               {preset==='desktop-16x9' && <div className="flex items-center gap-2.5">
-                <span className="shrink-0 text-xs font-medium text-[#52525B]">
+                <span className="shrink-0 text-xs font-medium text-studio-ink">
                   右偏比例
                 </span>
                 <input
@@ -379,16 +379,16 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                   onChange={(e) => setRightOffset(parseFloat(e.target.value))}
                   className="pastel-slider flex-1"
                 />
-                <span className="w-9 text-right text-xs font-medium tabular-nums text-[#18181B]">
+                <span className="w-9 text-right text-xs font-medium tabular-nums text-studio-ink">
                   {Math.round(rightOffset * 100)}%
                 </span>
               </div>}
             </div>
 
-            <div className="flex flex-col justify-between rounded-xl border border-[#ECECEF] bg-white p-3.5">
+            <div className="flex flex-col justify-between rounded-xl border border-studio-line bg-studio-paper p-3.5">
               <div>
                 <div className="mb-2 flex items-center justify-between">
-                  <span className="text-xs font-medium text-[#18181B]">
+                  <span className="text-xs font-medium text-studio-ink">
                     背景底色
                   </span>
                   <div className="flex items-center gap-1.5">
@@ -397,14 +397,14 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                       value={bgColorTop}
                       onChange={(e) => setBgColorTop(e.target.value)}
                       title="顶部背景色"
-                      className="h-5 w-6 cursor-pointer rounded border border-[#E4E4E7] bg-transparent p-0"
+                      className="h-5 w-6 cursor-pointer rounded border border-studio-line bg-transparent p-0"
                     />
                     <input
                       type="color"
                       value={bgColorBottom}
                       onChange={(e) => setBgColorBottom(e.target.value)}
                       title="底部背景色"
-                      className="h-5 w-6 cursor-pointer rounded border border-[#E4E4E7] bg-transparent p-0"
+                      className="h-5 w-6 cursor-pointer rounded border border-studio-line bg-transparent p-0"
                     />
                   </div>
                 </div>
@@ -424,8 +424,8 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                         }}
                         className={`flex items-center gap-1.5 rounded-lg border px-2 py-1.5 text-[11px] font-medium transition ${
                           active
-                            ? 'border-[#18181B] bg-[#F8F8FA] text-[#18181B]'
-                            : 'border-[#ECECEF] text-[#52525B] hover:border-[#A1A1AA]'
+                            ? 'border-studio-accent bg-studio-soft text-studio-ink'
+                            : 'border-studio-line text-studio-ink hover:border-studio-accent'
                         }`}
                       >
                         <span
@@ -445,7 +445,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                 <button
                   type="button"
                   onClick={onClose}
-                  className="rounded-lg border border-[#D4D4D8] bg-white px-3.5 py-2 text-xs font-medium text-[#18181B] transition hover:bg-[#F4F4F6]"
+                  className="rounded-lg border border-studio-line bg-studio-paper px-3.5 py-2 text-xs font-medium text-studio-ink transition hover:bg-studio-soft"
                 >
                   取消
                 </button>
@@ -453,7 +453,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                   type="button"
                   disabled={Boolean(isBusy)}
                   onClick={handleWebDownload}
-                  className="flex items-center gap-1.5 rounded-lg bg-[#18181B] px-4 py-2 text-xs font-medium text-white transition hover:bg-[#27272A] disabled:opacity-50"
+                  className="flex items-center gap-1.5 rounded-lg bg-studio-brand px-4 py-2 text-xs font-medium text-white transition hover:brightness-110 disabled:opacity-50"
                 >
                   <Download className="h-3.5 w-3.5" />
                   <span>
@@ -586,22 +586,22 @@ export const ExportModal: React.FC<ExportModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="pastel-scroll xhs-safe-bottom max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-t-2xl border border-[#ECECEF] bg-[#F8F8FA] p-4 shadow-xl sm:rounded-2xl sm:p-5"
+        className="pastel-scroll xhs-safe-bottom max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-t-2xl border border-studio-line bg-studio-soft p-4 shadow-xl sm:rounded-2xl sm:p-5"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between gap-2">
           <div>
-            <h2 className="text-sm font-semibold text-[#18181B]">
+            <h2 className="text-sm font-semibold text-studio-ink">
               晒图与发笔记
             </h2>
-            <p className="text-[11px] text-[#71717A]">
+            <p className="text-[11px] text-studio-secondary">
               支持 3:4 笔记首图与 9:16 手机壁纸
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[#71717A] transition hover:bg-[#F1F2F6] hover:text-[#18181B]"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-studio-secondary transition hover:bg-studio-soft hover:text-studio-ink"
           >
             <X className="h-4 w-4" />
           </button>
@@ -615,13 +615,13 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                 key={item.id}
                 type="button"
                 onClick={() => setPreset(item.id)}
-                className={`rounded-xl border bg-white p-2 text-left transition ${
+                className={`rounded-xl border bg-studio-paper p-2 text-left transition ${
                   active
-                    ? 'border-[#18181B] ring-1 ring-[#18181B]'
-                    : 'border-[#ECECEF] hover:border-[#A1A1AA]'
+                    ? 'border-studio-accent ring-1 ring-studio-accent'
+                    : 'border-studio-line hover:border-studio-accent'
                 }`}
               >
-                <div className="flex items-center gap-1 text-[11px] font-semibold text-[#18181B]">
+                <div className="flex items-center gap-1 text-[11px] font-semibold text-studio-ink">
                   {item.id === 'xhs-3x4' ? (
                     <ImageIcon className="h-3.5 w-3.5" />
                   ) : (
@@ -629,16 +629,16 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                   )}
                   <span className="truncate">{item.label}</span>
                 </div>
-                <p className="mt-0.5 truncate text-[10px] text-[#71717A]">{item.desc}</p>
+                <p className="mt-0.5 truncate text-[10px] text-studio-secondary">{item.desc}</p>
               </button>
             );
           })}
         </div>
 
         <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
-          <div className="flex flex-col items-center justify-center rounded-xl border border-[#ECECEF] bg-white p-3">
+          <div className="flex flex-col items-center justify-center rounded-xl border border-studio-line bg-studio-paper p-3">
             <div
-              className={`relative overflow-hidden rounded-lg border border-[#ECECEF] bg-black/5 ${activePresetMeta.aspectClass}`}
+              className={`relative overflow-hidden rounded-lg border border-studio-line bg-black/5 ${activePresetMeta.aspectClass}`}
             >
               {previewUrl ? (
                 <img
@@ -647,25 +647,25 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                   className="h-full w-full object-cover"
                 />
               ) : (
-                <div className="skeleton-shimmer flex h-48 w-44 items-center justify-center text-xs font-medium text-[#71717A]">
+                <div className="skeleton-shimmer flex h-48 w-44 items-center justify-center text-xs font-medium text-studio-secondary">
                   渲染中...
                 </div>
               )}
             </div>
 
             <div className="mt-2.5 flex w-full items-center justify-between gap-2">
-              <span className="flex items-center gap-1 text-[11px] font-medium text-[#52525B]">
+              <span className="flex items-center gap-1 text-[11px] font-medium text-studio-ink">
                 <Camera className="h-3.5 w-3.5" />
                 <span>视角</span>
               </span>
-              <div className="flex rounded-lg bg-[#F1F2F6] p-0.5">
+              <div className="flex rounded-lg bg-studio-soft p-0.5">
                 <button
                   type="button"
                   onClick={() => setUseGoldenAngle(true)}
                   className={`rounded-md px-2.5 py-1 text-[11px] font-medium transition ${
                     useGoldenAngle
-                      ? 'bg-[#18181B] text-white'
-                      : 'text-[#52525B]'
+                      ? 'bg-studio-tint text-studio-active'
+                      : 'text-studio-ink'
                   }`}
                 >
                   等轴视角
@@ -675,8 +675,8 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                   onClick={() => setUseGoldenAngle(false)}
                   className={`rounded-md px-2.5 py-1 text-[11px] font-medium transition ${
                     !useGoldenAngle
-                      ? 'bg-[#18181B] text-white'
-                      : 'text-[#52525B]'
+                      ? 'bg-studio-tint text-studio-active'
+                      : 'text-studio-ink'
                   }`}
                 >
                   当前视角
@@ -686,7 +686,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
 
             {preset === 'desktop-16x9' && (
               <div className="mt-2 flex w-full items-center gap-2">
-                <span className="shrink-0 text-[11px] font-medium text-[#52525B]">
+                <span className="shrink-0 text-[11px] font-medium text-studio-ink">
                   右偏留白
                 </span>
                 <input
@@ -698,7 +698,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                   onChange={(e) => setRightOffset(parseFloat(e.target.value))}
                   className="pastel-slider flex-1"
                 />
-                <span className="w-9 text-right text-[11px] font-medium tabular-nums text-[#18181B]">
+                <span className="w-9 text-right text-[11px] font-medium tabular-nums text-studio-ink">
                   {Math.round(rightOffset * 100)}%
                 </span>
               </div>
@@ -706,9 +706,9 @@ export const ExportModal: React.FC<ExportModalProps> = ({
           </div>
 
           <div className="flex flex-col gap-3">
-            <div className="rounded-xl border border-[#ECECEF] bg-white p-3">
+            <div className="rounded-xl border border-studio-line bg-studio-paper p-3">
               <div className="mb-2 flex items-center justify-between">
-                <span className="text-xs font-medium text-[#18181B]">
+                <span className="text-xs font-medium text-studio-ink">
                   背景色
                 </span>
                 <div className="flex items-center gap-1.5">
@@ -717,14 +717,14 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                     value={bgColorTop}
                     onChange={(e) => setBgColorTop(e.target.value)}
                     title="顶部背景色"
-                    className="h-5 w-6 cursor-pointer rounded border border-[#E4E4E7] bg-transparent p-0"
+                    className="h-5 w-6 cursor-pointer rounded border border-studio-line bg-transparent p-0"
                   />
                   <input
                     type="color"
                     value={bgColorBottom}
                     onChange={(e) => setBgColorBottom(e.target.value)}
                     title="底部背景色"
-                    className="h-5 w-6 cursor-pointer rounded border border-[#E4E4E7] bg-transparent p-0"
+                    className="h-5 w-6 cursor-pointer rounded border border-studio-line bg-transparent p-0"
                   />
                 </div>
               </div>
@@ -743,8 +743,8 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                       }}
                       className={`flex items-center gap-1.5 rounded-lg border px-2 py-1.5 text-[11px] font-medium transition ${
                         active
-                          ? 'border-[#18181B] bg-[#F8F8FA] text-[#18181B]'
-                          : 'border-[#ECECEF] text-[#52525B] hover:border-[#A1A1AA]'
+                          ? 'border-studio-accent bg-studio-soft text-studio-ink'
+                          : 'border-studio-line text-studio-ink hover:border-studio-accent'
                       }`}
                     >
                       <span
@@ -760,12 +760,12 @@ export const ExportModal: React.FC<ExportModalProps> = ({
               </div>
             </div>
 
-            <div className="space-y-2 rounded-xl border border-[#ECECEF] bg-white p-3">
+            <div className="space-y-2 rounded-xl border border-studio-line bg-studio-paper p-3">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-[#18181B]">
+                <span className="text-xs font-medium text-studio-ink">
                   笔记草稿
                 </span>
-                <span className="text-[10px] tabular-nums text-[#8E8E93]">
+                <span className="text-[10px] tabular-nums text-studio-secondary">
                   {noteTitle.length}/20
                 </span>
               </div>
@@ -775,7 +775,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                 value={noteTitle}
                 onChange={(e) => setNoteTitle(e.target.value)}
                 placeholder="笔记标题..."
-                className="w-full rounded-lg border border-[#E4E4E7] bg-[#F8F8FA] px-2.5 py-1.5 text-xs font-medium text-[#18181B] outline-none focus:border-[#18181B] focus:bg-white"
+                className="w-full rounded-lg border border-studio-line bg-studio-soft px-2.5 py-1.5 text-xs font-medium text-studio-ink outline-none focus:border-studio-accent focus:bg-studio-paper"
               />
               <textarea
                 rows={3}
@@ -783,19 +783,19 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                 value={noteContent}
                 onChange={(e) => setNoteContent(e.target.value)}
                 placeholder="输入搭配说明..."
-                className="w-full resize-none rounded-lg border border-[#E4E4E7] bg-[#F8F8FA] px-2.5 py-1.5 text-[11px] text-[#18181B] outline-none focus:border-[#18181B] focus:bg-white"
+                className="w-full resize-none rounded-lg border border-studio-line bg-studio-soft px-2.5 py-1.5 text-[11px] text-studio-ink outline-none focus:border-studio-accent focus:bg-studio-paper"
               />
             </div>
           </div>
         </div>
 
         {actionHint ? (
-          <div className="mt-3 flex items-center gap-2 rounded-xl border border-[#ECECEF] bg-white px-3 py-2 text-xs font-medium text-[#18181B]">
+          <div className="mt-3 flex items-center gap-2 rounded-xl border border-studio-line bg-studio-paper px-3 py-2 text-xs font-medium text-studio-ink">
             <CheckCircle2 className="h-4 w-4 shrink-0" />
             <span>{actionHint}</span>
           </div>
         ) : !inXhs ? (
-          <div className="mt-3 rounded-xl border border-[#ECECEF] bg-white px-3 py-2 text-[11px] text-[#71717A]">
+          <div className="mt-3 rounded-xl border border-studio-line bg-studio-paper px-3 py-2 text-[11px] text-studio-secondary">
             当前为浏览器预览模式；在小红书 App 内打开可调用原生发笔记与存相册能力。
           </div>
         ) : null}
@@ -805,7 +805,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
             type="button"
             disabled={Boolean(isBusy)}
             onClick={handleShareCard}
-            className="flex items-center gap-1 rounded-lg border border-[#D4D4D8] bg-white px-3 py-2 text-xs font-medium text-[#18181B] transition hover:bg-[#F4F4F6] disabled:opacity-50"
+            className="flex items-center gap-1 rounded-lg border border-studio-line bg-studio-paper px-3 py-2 text-xs font-medium text-studio-ink transition hover:bg-studio-soft disabled:opacity-50"
           >
             <Share2 className="h-3.5 w-3.5" />
             <span>分享小工具</span>
@@ -815,7 +815,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
             type="button"
             disabled={Boolean(isBusy)}
             onClick={handleShareImage}
-            className="flex items-center gap-1 rounded-lg border border-[#D4D4D8] bg-white px-3 py-2 text-xs font-medium text-[#18181B] transition hover:bg-[#F4F4F6] disabled:opacity-50"
+            className="flex items-center gap-1 rounded-lg border border-studio-line bg-studio-paper px-3 py-2 text-xs font-medium text-studio-ink transition hover:bg-studio-soft disabled:opacity-50"
           >
             <Share2 className="h-3.5 w-3.5" />
             <span>{isBusy === 'share-img' ? '生成中...' : '私信晒图'}</span>
@@ -825,7 +825,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
             type="button"
             disabled={Boolean(isBusy)}
             onClick={handlePostComment}
-            className="flex items-center gap-1 rounded-lg border border-[#D4D4D8] bg-white px-3 py-2 text-xs font-medium text-[#18181B] transition hover:bg-[#F4F4F6] disabled:opacity-50"
+            className="flex items-center gap-1 rounded-lg border border-studio-line bg-studio-paper px-3 py-2 text-xs font-medium text-studio-ink transition hover:bg-studio-soft disabled:opacity-50"
           >
             <MessageSquarePlus className="h-3.5 w-3.5" />
             <span>{isBusy === 'comment' ? '准备中...' : '晒评论区'}</span>
@@ -835,7 +835,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
             type="button"
             disabled={Boolean(isBusy)}
             onClick={handleSaveAlbum}
-            className="flex items-center gap-1.5 rounded-lg border border-[#D4D4D8] bg-white px-3.5 py-2 text-xs font-medium text-[#18181B] transition hover:bg-[#F4F4F6] disabled:opacity-50"
+            className="flex items-center gap-1.5 rounded-lg border border-studio-line bg-studio-paper px-3.5 py-2 text-xs font-medium text-studio-ink transition hover:bg-studio-soft disabled:opacity-50"
           >
             <Download className="h-3.5 w-3.5" />
             <span>{isBusy === 'album' ? '保存中...' : '保存到相册'}</span>
@@ -845,7 +845,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
             type="button"
             disabled={Boolean(isBusy)}
             onClick={handlePublishNote}
-            className="flex items-center gap-1.5 rounded-lg bg-[#18181B] px-4 py-2 text-xs font-medium text-white transition hover:bg-[#27272A] disabled:opacity-50"
+            className="flex items-center gap-1.5 rounded-lg bg-studio-brand px-4 py-2 text-xs font-medium text-white transition hover:brightness-110 disabled:opacity-50"
           >
             <Send className="h-3.5 w-3.5" />
             <span>{isBusy === 'note' ? '唤起中...' : '发笔记'}</span>
