@@ -1,3 +1,4 @@
+import { studioDelta } from '../../utils/studioCoordinates';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Monitor, RotateCcw, Upload, X } from 'lucide-react';
 import { loadImage, readFileAsDataUrl } from '../../utils/imageLoader';
@@ -138,9 +139,8 @@ export const MonitorWallpaperModal: React.FC<MonitorWallpaperModalProps> = ({
 
     const onPointerMove = (e: PointerEvent) => {
       if (!dragRef.current.active || !stageRef.current) return;
-      const rect = stageRef.current.getBoundingClientRect();
-      const stageW = Math.max(1, rect.width);
-      const stageH = Math.max(1, rect.height);
+      const stageW = Math.max(1, stageRef.current.clientWidth);
+      const stageH = Math.max(1, stageRef.current.clientHeight);
 
       const { cropW, cropH } = computeCropSourceRect(
         loadedImg.naturalWidth,
@@ -153,8 +153,9 @@ export const MonitorWallpaperModal: React.FC<MonitorWallpaperModalProps> = ({
       const maxOffsetX = Math.max(0, (loadedImg.naturalWidth - cropW) / 2);
       const maxOffsetY = Math.max(0, (loadedImg.naturalHeight - cropH) / 2);
 
-      const dxPx = e.clientX - dragRef.current.startX;
-      const dyPx = e.clientY - dragRef.current.startY;
+      const { x: dxPx, y: dyPx } = studioDelta(
+        e.clientX - dragRef.current.startX, e.clientY - dragRef.current.startY
+      );
 
       // Convert screen delta to source-image pixel delta, then normalize to [-1, 1]
       const nextPanX =
@@ -238,7 +239,7 @@ export const MonitorWallpaperModal: React.FC<MonitorWallpaperModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md rounded-2xl border border-studio-line bg-studio-paper p-5 shadow-xl"
+        className="max-h-full w-full max-w-md overflow-y-auto rounded-2xl border border-studio-line bg-studio-paper p-5 shadow-xl"
         onClick={(e) => e.stopPropagation()}
       >
         <input

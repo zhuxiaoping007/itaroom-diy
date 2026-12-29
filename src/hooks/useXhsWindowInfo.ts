@@ -1,9 +1,5 @@
-import { useEffect, useState } from 'react';
-import {
-  fetchMeasuredWindowInsets,
-  getSyncWindowInsets,
-  XhsLayoutInsets,
-} from '../utils/xhsBridge';
+import { useEffect, useLayoutEffect, useState } from 'react';
+import { fetchMeasuredWindowInsets, getSyncWindowInsets, XhsLayoutInsets } from '../utils/xhsBridge';
 
 function applyInsetsToCssVars(insets: XhsLayoutInsets): void {
   const rootStyle = document.documentElement.style;
@@ -11,6 +7,10 @@ function applyInsetsToCssVars(insets: XhsLayoutInsets): void {
   rootStyle.setProperty('--xhs-bottom', `${insets.safeBottom}px`);
   rootStyle.setProperty('--xhs-left', `${insets.safeLeft}px`);
   rootStyle.setProperty('--xhs-right', `${insets.safeRight}px`);
+}
+
+function viewport() {
+  return { compact: window.innerWidth < 1024, landscape: window.innerWidth > window.innerHeight };
 }
 
 export function useXhsWindowInfo() {
@@ -22,15 +22,27 @@ export function useXhsWindowInfo() {
     return sync;
   });
 
-  const [isCompactLayout, setIsCompactLayout] = useState<boolean>(() =>
-    typeof window !== 'undefined' ? window.innerWidth < 1024 : true
-  );
+  const [{ compact: isCompactLayout, landscape }, setViewport] = useState(viewport);
+  const [requested, setRequested] = useState<boolean | null>(null);
+  const isLandscape = requested ?? landscape;
+  const turn = isLandscape === landscape ? null : isLandscape ? 'cw' : 'ccw';
+
+  // Keep the editor mounted. A real device rotation takes over from the virtual one.
+  useLayoutEffect(() => {
+    const root = document.getElementById('root')!;
+    if (turn) root.dataset.turn = turn;
+    return () => {
+      delete root.dataset.turn;
+    };
+  }, [turn]);
 
   useEffect(() => {
     let alive = true;
 
     const refresh = () => {
-      setIsCompactLayout(window.innerWidth < 1024);
+      const next = viewport();
+      setViewport(next);
+      setRequested((current) => (!next.compact || current === next.landscape ? null : current));
       fetchMeasuredWindowInsets().then((measured) => {
         if (!alive) return;
         applyInsetsToCssVars(measured);
@@ -52,5 +64,7 @@ export function useXhsWindowInfo() {
   return {
     insets,
     isCompactLayout,
+    isLandscape,
+    toggleOrientation: () => setRequested((current) => (current === null ? !landscape : null)),
   };
 }

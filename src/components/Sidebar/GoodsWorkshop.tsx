@@ -1,3 +1,4 @@
+import { studioDelta, localPoint } from '../../utils/studioCoordinates';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ChevronDown,
@@ -520,8 +521,9 @@ export const GoodsWorkshop: React.FC<GoodsWorkshopProps> = ({
   useEffect(() => {
     const onMove = (e: MouseEvent) => {
       if (!dragPanRef.current.active) return;
-      const dx = (e.clientX - dragPanRef.current.startX) / 90;
-      const dy = (e.clientY - dragPanRef.current.startY) / 90;
+      const { x, y } = studioDelta(e.clientX - dragPanRef.current.startX, e.clientY - dragPanRef.current.startY);
+      const dx = x / 90;
+      const dy = y / 90;
       setOffsetX(Math.max(-1, Math.min(1, dragPanRef.current.initOffX + dx)));
       setOffsetY(Math.max(-1, Math.min(1, dragPanRef.current.initOffY + dy)));
     };
@@ -711,15 +713,9 @@ export const GoodsWorkshop: React.FC<GoodsWorkshopProps> = ({
           <div className="checkerboard-pastel relative flex h-[172px] select-none items-center justify-center overflow-hidden rounded-lg border border-studio-line">
             <div
               onClick={(e) => {
-                const rect = e.currentTarget.getBoundingClientRect();
-                const nx = Math.max(
-                  0,
-                  Math.min(1, (e.clientX - rect.left) / Math.max(1, rect.width))
-                );
-                const ny = Math.max(
-                  0,
-                  Math.min(1, (e.clientY - rect.top) / Math.max(1, rect.height))
-                );
+                const { x, y } = localPoint(e.currentTarget, e);
+                const nx = Math.max(0, Math.min(1, x));
+                const ny = Math.max(0, Math.min(1, y));
                 setWandSeeds((prev) => [
                   ...prev,
                   { nx, ny, tolerance: wandTolerance },

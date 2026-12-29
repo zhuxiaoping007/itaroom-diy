@@ -1,3 +1,4 @@
+import { localPoint } from '../../utils/studioCoordinates';
 import React, { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { ThreeEvent, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
@@ -166,11 +167,8 @@ export const PlacedGoods3D: React.FC<PlacedGoods3DProps> = ({
         if (dist <= 4) return;
         down.moved = true;
       }
-      const rect = gl.domElement.getBoundingClientRect();
-      const ndc = new THREE.Vector2(
-        ((ev.clientX - rect.left) / rect.width) * 2 - 1,
-        -((ev.clientY - rect.top) / rect.height) * 2 + 1,
-      );
+      const { x, y } = localPoint(gl.domElement, ev);
+      const ndc = new THREE.Vector2(2 * x - 1, 1 - 2 * y);
       const { placedItems, assetMap } = layout.current;
       if (!placedItems || !assetMap) return;
       const hit = pickSurface(scene, camera, ndc, decor, asset, placedItems, assetMap, item);

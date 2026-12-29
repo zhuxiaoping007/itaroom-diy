@@ -4,6 +4,8 @@ import type { AtmosphereMode } from '../types/room';
 
 interface TopNavBarProps {
   mobileView?: React.ReactNode;
+  isLandscape: boolean;
+  onToggleOrientation: () => void;
   atmosphere: AtmosphereMode;
   qualityTier: 'smooth' | 'high';
   canUndo: boolean;
@@ -25,6 +27,8 @@ const times = [
 
 export function TopNavBar({
   mobileView,
+  isLandscape,
+  onToggleOrientation,
   atmosphere,
   qualityTier,
   canUndo,
@@ -86,6 +90,28 @@ export function TopNavBar({
             <Gauge />
             {qualityTier === 'high' ? '精致' : '流畅'}
           </button>
+          {mobileView && (
+            <button
+              type="button"
+              className="studio-orientation"
+              title={isLandscape ? '切换到竖屏' : '切换到横屏'}
+              onClick={onToggleOrientation}
+            >
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <rect x="2" y="9" width="18" height="12" rx="2.5" />
+                <path d="M17 14v2M22 7a9 9 0 0 0-10-5l-3 1m3-2L9 3l3 3" />
+              </svg>
+              {isLandscape ? '竖屏' : '横屏'}
+            </button>
+          )}
           <button title="沉浸赏玩" aria-label="沉浸赏玩" onClick={onOpenDesktopPreview}>
             <MonitorPlay />
             <span>沉浸赏玩</span>

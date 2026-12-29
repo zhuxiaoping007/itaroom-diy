@@ -45,10 +45,10 @@ try {
   if (await dismiss.isVisible()) await dismiss.click();
   const button = page.getByRole('button', { name: '切换画质', exact: true });
   const session = await page.context().newCDPSession(page);
-  const touch = (type, x) =>
+  const touch = (type, x, y = 435) =>
     session.send('Input.dispatchTouchEvent', {
       type,
-      touchPoints: type === 'touchEnd' ? [] : [{ x, y: 435 }],
+      touchPoints: type === 'touchEnd' ? [] : [{ x, y }],
     });
   const sample = () =>
     page.evaluate(() => ({
@@ -77,6 +77,43 @@ try {
     console.log(target, 'round', round + 1, 'cleared frames', frames, 'textures', end.textures);
     await page.getByRole('button', { name: '复位视角', exact: true }).tap();
   }
+
+  // Turning the editor inside a portrait-only host must not remount the room.
+  const tap = (name) => page.getByRole('button', { name, exact: true }).first().tap();
+  await page.evaluate(() => {
+    window.originalCanvas = window.roomRenderer.domElement;
+    const draw = window.roomRenderer.render;
+    window.roomRenderer.render = function (scene, camera) {
+      if (camera.isPerspectiveCamera) window.roomCamera = camera;
+      return draw.apply(this, arguments);
+    };
+  });
+  await tap('横屏');
+  await page.waitForFunction(() => window.roomCamera?.aspect > 1.5);
+  const camera = () => page.evaluate(() => window.roomCamera.position.toArray());
+  const [x, y] = await camera();
+  await touch('touchStart', 190, 155);
+  for (let i = 165; i < 280; i += 10) await touch('touchMove', 190, i);
+  await touch('touchEnd');
+  const [movedX, movedY] = await camera();
+  assert.ok(
+    Math.abs(movedX - x) > 0.1 && Math.abs(movedY - y) < 0.01,
+    'Horizontal swipe must orbit horizontally',
+  );
+  await tap('家具');
+  await tap('竖屏');
+  await page.waitForFunction(
+    () =>
+      document.querySelector('.studio-sidebar')?.dataset.tool === 'furniture' &&
+      getComputedStyle(document.querySelector('.studio-main')).flexDirection === 'column-reverse',
+  );
+  await tap('横屏');
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.waitForFunction(() => !document.getElementById('root').dataset.turn);
+  assert.ok(await page.getByRole('button', { name: '竖屏', exact: true }).isVisible());
+  assert.ok(await page.evaluate(() => window.roomRenderer.domElement === window.originalCanvas));
+  assert.deepEqual(errors, []);
+  console.log(target, 'orientation, orbit, panel state and physical rotation passed');
 } finally {
   await browser.close();
 }

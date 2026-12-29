@@ -1,3 +1,4 @@
+import { studioDelta } from '../../utils/studioCoordinates';
 import { useEffect, useState, useRef } from 'react';
 import { ChevronLeft, ChevronDown } from 'lucide-react';
 import { CraftIcon } from '../Studio/CraftIcons';
@@ -104,12 +105,12 @@ export function SidebarContainer({
             onOpen(null);
           }}
           onPointerDown={(event) => {
-            touchStart.current = event.clientY;
+            touchStart.current = studioDelta(event.clientX, event.clientY).y;
             dragged.current = false;
             event.currentTarget.setPointerCapture(event.pointerId);
           }}
           onPointerUp={(event) => {
-            const delta = event.clientY - touchStart.current;
+            const delta = studioDelta(event.clientX, event.clientY).y - touchStart.current;
             if (delta < -24) {
               dragged.current = true;
               setExpanded(true);

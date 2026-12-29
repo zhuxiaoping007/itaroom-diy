@@ -1,3 +1,4 @@
+import { localPoint, orbitSurface } from '../../utils/studioCoordinates';
 import React, {
   forwardRef,
   useCallback,
@@ -79,6 +80,7 @@ const SceneBridge: React.FC<SceneBridgeProps> = ({
   bridgeRef,
 }) => {
   const { gl, scene, camera, size } = useThree();
+  const surface = useMemo(() => orbitSurface(gl.domElement), [gl]);
   const controlsRef = useRef<OrbitControlsImpl | null>(null);
   const lastScreenRef = useRef<string>('');
 
@@ -285,6 +287,7 @@ const SceneBridge: React.FC<SceneBridgeProps> = ({
   return (
     <OrbitControls
       ref={controlsRef}
+      domElement={surface}
       onStart={onCameraMove}
       makeDefault
       enabled={!isDraggingGoods}
@@ -478,9 +481,9 @@ export const RoomCanvas3D = forwardRef<RoomCanvas3DHandle, RoomCanvas3DProps>(
         const assetId = e.dataTransfer.getData('application/x-itaroom-asset');
         if (!assetId || !containerRef.current) return;
 
-        const rect = containerRef.current.getBoundingClientRect();
-        const ndcX = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-        const ndcY = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+        const { x, y } = localPoint(containerRef.current, e);
+        const ndcX = x * 2 - 1;
+        const ndcY = 1 - y * 2;
         const asset = assetMap.get(assetId);
         const hit = bridgeRef.current?.raycastPlacement(ndcX, ndcY, asset) ?? undefined;
         lastGoodsInteractionEndRef.current = performance.now();
@@ -520,6 +523,7 @@ export const RoomCanvas3D = forwardRef<RoomCanvas3DHandle, RoomCanvas3DProps>(
       >
         <Canvas
           key={canvasEpoch}
+          resize={{ offsetSize: true }}
           shadows
           frameloop={paused || contextLost ? 'never' : 'always'}
           dpr={safeDpr}
