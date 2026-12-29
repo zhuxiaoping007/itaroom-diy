@@ -98,8 +98,9 @@ export const WallpaperPlayerView: React.FC<WallpaperPlayerViewProps> = ({ payloa
   };
 
   return (
-    <div style={bgStyle} className="fixed inset-0 z-40 h-screen w-screen overflow-hidden select-none">
+    <div style={bgStyle} className="fixed inset-0 z-40 overflow-hidden select-none">
       <Canvas
+        resize={{ offsetSize: true }}
         shadows
         frameloop={pageVisible && !inspectedAssetId ? 'always' : 'never'}
         dpr={dpr}

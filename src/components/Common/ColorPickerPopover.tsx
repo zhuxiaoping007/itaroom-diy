@@ -1,3 +1,4 @@
+import { localPoint } from '../../utils/studioCoordinates';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Check } from 'lucide-react';
@@ -532,17 +533,17 @@ export const InlineColorPicker: React.FC<InlineColorPickerProps> = ({
   const handleSvDrag = (clientX: number, clientY: number) => {
     const box = svBoxRef.current;
     if (!box) return;
-    const rect = box.getBoundingClientRect();
-    const s = clamp(((clientX - rect.left) / Math.max(1, rect.width)) * 100, 0, 100);
-    const v = clamp((1 - (clientY - rect.top) / Math.max(1, rect.height)) * 100, 0, 100);
+    const { x, y } = localPoint(box, { clientX, clientY });
+    const s = clamp(x * 100, 0, 100);
+    const v = clamp((1 - y) * 100, 0, 100);
     commitHsv({ ...hsv, s, v });
   };
 
-  const handleHueDrag = (clientX: number) => {
+  const handleHueDrag = (clientX: number, clientY: number) => {
     const bar = hueBarRef.current;
     if (!bar) return;
-    const rect = bar.getBoundingClientRect();
-    const h = clamp(((clientX - rect.left) / Math.max(1, rect.width)) * 360, 0, 359.9);
+    const { x } = localPoint(bar, { clientX, clientY });
+    const h = clamp(x * 360, 0, 359.9);
     commitHsv({ ...hsv, h });
   };
 
@@ -600,7 +601,7 @@ export const InlineColorPicker: React.FC<InlineColorPickerProps> = ({
       {/* Horizontal Rainbow Hue Bar */}
       <div
         ref={hueBarRef}
-        onPointerDown={(e) => startDrag(e, (x) => handleHueDrag(x))}
+        onPointerDown={(e) => startDrag(e, handleHueDrag)}
         style={{
           background:
             'linear-gradient(to right, #ff0000 0%, #ffff00 17%, #00ff00 33%, #00ffff 50%, #0000ff 67%, #ff00ff 83%, #ff0000 100%)',

@@ -1,3 +1,4 @@
+import { studioDelta, localPoint } from '../../utils/studioCoordinates';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
@@ -374,20 +375,19 @@ export const GoodsInspectorModal: React.FC<GoodsInspectorModalProps> = ({
 
       {/* Interactive 3D Close-Up Stage */}
       <div
-        className="relative h-[58vh] w-full max-w-3xl touch-none cursor-grab overflow-hidden rounded-3xl border border-white/20 bg-gradient-to-b from-white/10 to-black/25 shadow-2xl active:cursor-grabbing sm:h-[66vh]"
+        className="relative h-[58cqh] w-full max-w-3xl touch-none cursor-grab overflow-hidden rounded-3xl border border-white/20 bg-gradient-to-b from-white/10 to-black/25 shadow-2xl active:cursor-grabbing sm:h-[66cqh]"
         onClick={(e) => e.stopPropagation()}
         onPointerDown={(e) => {
           draggingRef.current = { active: true, lx: e.clientX, ly: e.clientY };
         }}
         onPointerMove={(e) => {
-          const rect = e.currentTarget.getBoundingClientRect();
-          const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-          const ny = ((e.clientY - rect.top) / rect.height) * 2 - 1;
-          hoverTiltRef.current = { x: nx, y: ny };
+          const { x, y } = localPoint(e.currentTarget, e);
+          hoverTiltRef.current = { x: x * 2 - 1, y: y * 2 - 1 };
 
           if (draggingRef.current.active) {
-            const dx = e.clientX - draggingRef.current.lx;
-            const dy = e.clientY - draggingRef.current.ly;
+            const { x: dx, y: dy } = studioDelta(
+              e.clientX - draggingRef.current.lx, e.clientY - draggingRef.current.ly
+            );
             draggingRef.current.lx = e.clientX;
             draggingRef.current.ly = e.clientY;
             rotTargetRef.current.y += dx * 0.011;
@@ -406,6 +406,7 @@ export const GoodsInspectorModal: React.FC<GoodsInspectorModalProps> = ({
         }}
       >
         <Canvas
+          resize={{ offsetSize: true }}
           camera={{ position: [0, 0, 4.4], fov: 36 }}
           gl={{ antialias: true, alpha: true }}
         >

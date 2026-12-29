@@ -54,7 +54,7 @@ export const BeddingModal: React.FC<BeddingModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="pastel-scroll max-h-[88vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-studio-line bg-studio-soft p-5 shadow-xl"
+        className="pastel-scroll max-h-[88cqh] w-full max-w-xl overflow-y-auto rounded-2xl border border-studio-line bg-studio-soft p-5 shadow-xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between">

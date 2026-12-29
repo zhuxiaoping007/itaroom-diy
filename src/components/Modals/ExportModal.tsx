@@ -197,7 +197,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
         onClick={onClose}
       >
         <div
-          className="pastel-scroll max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-studio-line bg-studio-soft p-5 shadow-xl"
+          className="pastel-scroll max-h-[92cqh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-studio-line bg-studio-soft p-5 shadow-xl"
           onClick={(e) => e.stopPropagation()}
         >
           <div className="flex items-center justify-between">
@@ -586,7 +586,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="pastel-scroll xhs-safe-bottom max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-t-2xl border border-studio-line bg-studio-soft p-4 shadow-xl sm:rounded-2xl sm:p-5"
+        className="pastel-scroll xhs-safe-bottom max-h-[92cqh] w-full max-w-3xl overflow-y-auto rounded-t-2xl border border-studio-line bg-studio-soft p-4 shadow-xl sm:rounded-2xl sm:p-5"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between gap-2">

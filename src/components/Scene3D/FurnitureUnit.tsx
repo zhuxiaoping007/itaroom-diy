@@ -1,3 +1,4 @@
+import { localPoint } from '../../utils/studioCoordinates';
 import { createContext, useContext, useMemo, useRef, useEffect } from 'react';
 import { useThree, type ThreeEvent } from '@react-three/fiber';
 import * as THREE from 'three';
@@ -73,14 +74,8 @@ export function FurnitureUnit({ id, children }: { id: FurnitureId; children: Rea
     function move(e: PointerEvent) {
       const state = drag.current;
       if (!state || state.pointer !== e.pointerId) return;
-      const r = gl.domElement.getBoundingClientRect();
-      ray.setFromCamera(
-        new THREE.Vector2(
-          (2 * (e.clientX - r.left)) / r.width - 1,
-          1 - (2 * (e.clientY - r.top)) / r.height,
-        ),
-        camera,
-      );
+      const { x, y } = localPoint(gl.domElement, e);
+      ray.setFromCamera(new THREE.Vector2(2 * x - 1, 1 - 2 * y), camera);
       const hit = ray.ray.intersectPlane(plane, new THREE.Vector3());
       if (!hit) return;
       const delta = hit.sub(state.start);

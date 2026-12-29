@@ -55,7 +55,7 @@ const shots = [
 
 export const App: React.FC = () => {
   const store = useRoomStore();
-  const { isCompactLayout } = useXhsWindowInfo();
+  const { isCompactLayout, isLandscape, toggleOrientation } = useXhsWindowInfo();
   const canvasRef = useRef<RoomCanvas3DHandle | null>(null);
 
   const [qualityTier, setQualityTier] = useState<'smooth' | 'high'>(() =>
@@ -307,6 +307,8 @@ export const App: React.FC = () => {
       </div>
       <TopNavBar
         mobileView={isCompactLayout ? viewControls : undefined}
+        isLandscape={isLandscape}
+        onToggleOrientation={toggleOrientation}
         atmosphere={store.atmosphere}
         qualityTier={qualityTier}
         canUndo={store.canUndo}
