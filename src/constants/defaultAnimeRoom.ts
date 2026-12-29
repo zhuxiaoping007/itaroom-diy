@@ -1,3 +1,4 @@
+import { moonHarbor } from './moonHarbor';
 import {
   GoodsAsset,
   GoodsSynthesisOptions,
@@ -405,14 +406,13 @@ const DEMO_PLACED_ITEMS: PlacedGoodsItem[] = [
   { id: 'dp-qs-frieren-s', assetId: 'demo-qs-frieren-snow', position: [0.04, 0.382, 1.38], surface: 'horizontal', scale: 0.96, rotation: 0.38, flipX: false },
 ];
 
-let cachedDemoPromise: Promise<DecoratedRoomPayload> | null = null;
+const samples = new Map<boolean,Promise<DecoratedRoomPayload>>();
 
-export async function buildDefaultAnimeRoom(): Promise<DecoratedRoomPayload> {
-  if (cachedDemoPromise) {
-    return cachedDemoPromise;
-  }
-
-  cachedDemoPromise = (async () => {
+export async function buildDefaultAnimeRoom(harbor=false): Promise<DecoratedRoomPayload> {
+  const cached=samples.get(harbor);
+  if(cached)return cached;
+  const idFor=(id:string)=>harbor?'demo-harbor-'+id.slice(5):id;
+  const result=(async () => {
     const imgCache = new Map<string, HTMLImageElement>();
     const getImg = async (url: string) => {
       const hit = imgCache.get(url);
@@ -426,14 +426,21 @@ export async function buildDefaultAnimeRoom(): Promise<DecoratedRoomPayload> {
     const goodsBox: GoodsAsset[] = [];
 
     for (const spec of DEMO_ASSET_SPECS) {
-      const img = await getImg(spec.imageDataUrl);
+      const n=spec.createdOffset-1;
+      const art=spec.synth.type==='poster'?5+n%3:spec.synth.type==='cushion'?n-28:n%5;
+      const img = await getImg(harbor?moonHarbor(art):spec.imageDataUrl);
       const opts = makeBaseSynthOptions(spec.synth);
+      if(harbor){
+        opts.figureNameplate='MOON BAY';
+        opts.polaroidCaption='Moon Bay';
+        opts.offsetY=0;
+      }
       const synthRes = await synthesizeGoods(img, opts, img);
       const meta = GOODS_TYPE_META[spec.synth.type];
 
       goodsBox.push({
-        id: spec.id,
-        name: spec.name,
+        id: idFor(spec.id),
+        name: harbor?['奶糖','墨墨','橘子','布丁','乌龙','灯塔','潮汐','晚霞'][art]+' · '+spec.name.split('·').pop():spec.name,
         type: spec.synth.type,
         imageDataUrl: synthRes.dataUrl,
         cushionTextureDataUrl: synthRes.cushionTextureDataUrl,
@@ -478,13 +485,14 @@ export async function buildDefaultAnimeRoom(): Promise<DecoratedRoomPayload> {
 
     const roomState: RoomPersistedState = {
       placedItems: DEMO_PLACED_ITEMS.map((it) => ({
-        ...it,
-        position: [...it.position] as [number, number, number],
+        ...it,assetId:idFor(it.assetId),
+        scale:harbor&&it.id==='dp-fig-nezuko'?1.58:it.scale,
+        position: harbor&&it.id==='dp-fig-nezuko'?[-.765,1.116,-2.00]:[...it.position] as [number, number, number],
       })),
       atmosphere: 'afternoon',
       roomStyle: 'wood',
-      outdoorScene: 'city',
-      monitorWallpaper: ANIME_ART.oshinokoBanner.dataUrl,
+      outdoorScene: harbor?'ocean':'city',
+      monitorWallpaper: harbor?moonHarbor(5):ANIME_ART.oshinokoBanner.dataUrl,
       bedding: {
         ...DEFAULT_BEDDING,
         duvetColor: '#F6F1EA',
@@ -494,7 +502,7 @@ export async function buildDefaultAnimeRoom(): Promise<DecoratedRoomPayload> {
         printMode: 'single',
         printScale: 1,
       },
-      lightboxImages: [
+      lightboxImages: harbor?[moonHarbor(0),moonHarbor(1)]:[
         ANIME_ART.frierenKv.dataUrl,
         ANIME_ART.oshinokoKv.dataUrl,
       ],
@@ -502,9 +510,9 @@ export async function buildDefaultAnimeRoom(): Promise<DecoratedRoomPayload> {
 
     return { goodsBox, roomState };
   })().catch((err) => {
-    cachedDemoPromise = null;
+    samples.delete(harbor);
     throw err;
   });
 
-  return cachedDemoPromise;
+  samples.set(harbor,result);return result;
 }

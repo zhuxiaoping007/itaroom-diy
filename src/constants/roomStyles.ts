@@ -38,7 +38,7 @@ export const ROOM_STYLES: Record<RoomStyleId, RoomStyleTheme> = {
     id: 'wood',
     name: '原木风',
     badgeColor: '#C5925E',
-    desc: '写真级日系暖白墙面、蜂蜜橡木床架、米白绒毯与亚麻布艺衣柜（默认）',
+    desc: '暖白墙面、蜂蜜色木床、编织地毯与灯串展示柜',
     wallMain: '#EBE5D9',
     wallAccent: '#E2DACB',
     wallCutaway: '#DFD7C8',

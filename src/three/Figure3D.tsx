@@ -1,3 +1,4 @@
+import { HarborCat } from '../components/Scene3D/Furniture/HarborCat';
 import React, { useEffect, useMemo, useState } from 'react';
 import * as THREE from 'three';
 import {
@@ -373,6 +374,7 @@ export const Figure3D: React.FC<Figure3DProps> = ({
   const [figData, setFigData] = useState<ExtrudedFigureData | null>(null);
   const [glbInstance, setGlbInstance] = useState<THREE.Group | null>(null);
 
+  const cat = asset.id.startsWith('demo-harbor-fig-') ? ['frieren','gojo','nezuko','violet'].indexOf(asset.id.slice('demo-harbor-fig-'.length)) : -1;
   const sourceMode: FigureSourceMode = __WEB_BUILD__
     ? asset.figureSourceMode ?? (asset.figureGlbDataUrl ? 'glb-3d' : '2d-sculpt')
     : '2d-sculpt';
@@ -387,7 +389,7 @@ export const Figure3D: React.FC<Figure3DProps> = ({
   const cutoutSrc = asset.figureCutoutDataUrl || asset.imageDataUrl;
 
   useEffect(() => {
-    if (sourceMode !== '2d-sculpt') {
+    if (cat>=0 || sourceMode !== '2d-sculpt') {
       setFigData(null);
       return;
     }
@@ -402,7 +404,7 @@ export const Figure3D: React.FC<Figure3DProps> = ({
     return () => {
       alive = false;
     };
-  }, [sourceMode, cutoutSrc, detailed]);
+  }, [sourceMode, cutoutSrc, detailed,cat]);
 
   useEffect(() => {
     if (!__WEB_BUILD__ || sourceMode !== 'glb-3d' || !asset.figureGlbDataUrl) {
@@ -436,7 +438,7 @@ export const Figure3D: React.FC<Figure3DProps> = ({
 
   const baseH = targetHeight * 0.085;
   const figH = targetHeight * 0.915;
-  const widthRatio = figData?.widthRatio ?? 0.62;
+  const widthRatio = cat>=0?.78:figData?.widthRatio ?? 0.62;
   const baseR = Math.max(targetHeight * 0.27, figH * widthRatio * 0.56);
 
   const shellColor = useMemo(() => {
@@ -508,7 +510,7 @@ export const Figure3D: React.FC<Figure3DProps> = ({
     __WEB_BUILD__ && sourceMode === 'glb-3d'
       ? Boolean(glbInstance)
       : Boolean(figData && figureMaterials);
-  if (!ready) {
+  if (cat<0&&!ready) {
     return (
       <mesh position={[0, targetHeight * 0.4, 0]}>
         <cylinderGeometry args={[baseR * 0.7, baseR * 0.8, targetHeight * 0.6, 16]} />
@@ -767,7 +769,7 @@ export const Figure3D: React.FC<Figure3DProps> = ({
       {renderBase()}
 
       {/* 2. Subtle Frosted Acrylic Support Post + 2.5D Scenic Depth Halo & Crystals */}
-      {sourceMode === '2d-sculpt' && (
+      {cat<0&&sourceMode === '2d-sculpt' && (
         <>
         <mesh position={[0, baseH + figH * 0.17, -figH * 0.095]}>
           <cylinderGeometry args={[figH * 0.012, figH * 0.016, figH * 0.34, 10]} />
@@ -827,7 +829,7 @@ export const Figure3D: React.FC<Figure3DProps> = ({
 
       {/* 3. Sculpted Figure Body (strictly grounded on baseH) */}
       <group position={[0, baseH, 0]} scale={[figH, figH, figH]}>
-        {__WEB_BUILD__ && sourceMode === 'glb-3d' && glbInstance ? (
+        {cat>=0?<HarborCat coat={cat} detailed={detailed}/>:__WEB_BUILD__ && sourceMode === 'glb-3d' && glbInstance ? (
           <primitive object={glbInstance} />
         ) : (
           figData &&

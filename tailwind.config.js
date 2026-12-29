@@ -4,6 +4,17 @@ export default {
   theme: {
     extend: {
       colors: {
+        studio: {
+          paper: 'var(--paper)',
+          ink: 'var(--ink)',
+          secondary: 'var(--muted)',
+          line: 'var(--line)',
+          soft: 'var(--soft)',
+          brand: 'var(--button)',
+          tint: 'var(--tint)',
+          active: 'var(--active)',
+          accent: 'var(--accent)',
+        },
         cream: {
           50: '#FFFDFB',
           100: '#FFF9F4',

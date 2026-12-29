@@ -82,7 +82,7 @@ interface ToggleRowProps {
 
 const ToggleRow: React.FC<ToggleRowProps> = ({ label, checked, onChange }) => (
   <label className="flex cursor-pointer select-none items-center justify-between gap-2 py-1">
-    <span className="text-xs font-medium text-[#18181B]">{label}</span>
+    <span className="text-xs font-medium text-studio-ink">{label}</span>
     <input
       type="checkbox"
       checked={checked}
@@ -91,7 +91,7 @@ const ToggleRow: React.FC<ToggleRowProps> = ({ label, checked, onChange }) => (
     />
     <span
       className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors duration-150 ${
-        checked ? 'bg-[#18181B]' : 'bg-[#D4D4D8]'
+        checked ? 'bg-studio-brand' : 'bg-studio-line'
       }`}
     >
       <span
@@ -625,16 +625,16 @@ export const GoodsWorkshop: React.FC<GoodsWorkshopProps> = ({
 
   const pillClass = (active: boolean) =>
     active
-      ? 'bg-[#18181B] text-white'
-      : 'bg-[#F1F2F6] text-[#52525B] hover:bg-[#E4E4E7] hover:text-[#18181B]';
+      ? 'bg-studio-tint text-studio-active'
+      : 'bg-studio-soft text-studio-ink hover:bg-studio-soft hover:text-studio-ink';
 
   const segItemClass = (active: boolean) =>
     active
-      ? 'bg-[#18181B] text-white'
-      : 'text-[#52525B] hover:text-[#18181B]';
+      ? 'bg-studio-tint text-studio-active'
+      : 'text-studio-ink hover:text-studio-ink';
 
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-hidden bg-[#F8F8FA]">
+    <div className="flex h-full min-h-0 flex-col overflow-hidden bg-studio-soft">
       {/* Hidden image input */}
       <input
         ref={fileInputRef}
@@ -656,22 +656,22 @@ export const GoodsWorkshop: React.FC<GoodsWorkshopProps> = ({
           const file = e.dataTransfer.files?.[0];
           if (file) handleFileSelected(file);
         }}
-        className="shrink-0 border-b border-[#ECECEF] bg-white px-3 py-2"
+        className="shrink-0 border-b border-studio-line bg-studio-paper px-3 py-2"
       >
         {sourceUrl ? (
           <div className="flex items-center gap-2.5">
             <img
               src={sourceUrl}
               alt={sourceName}
-              className="h-8 w-8 shrink-0 rounded-md border border-[#ECECEF] bg-[#F8F8FA] object-cover"
+              className="h-8 w-8 shrink-0 rounded-md border border-studio-line bg-studio-soft object-cover"
             />
-            <p className="min-w-0 flex-1 truncate text-xs font-medium text-[#18181B]">
+            <p className="min-w-0 flex-1 truncate text-xs font-medium text-studio-ink">
               {sourceName}
             </p>
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="shrink-0 rounded-md border border-[#D4D4D8] bg-white px-2.5 py-1 text-[11px] font-medium text-[#18181B] transition hover:bg-[#F4F4F6]"
+              className="shrink-0 rounded-md border border-studio-line bg-studio-paper px-2.5 py-1 text-[11px] font-medium text-studio-ink transition hover:bg-studio-soft"
             >
               更换图片
             </button>
@@ -680,7 +680,7 @@ export const GoodsWorkshop: React.FC<GoodsWorkshopProps> = ({
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="flex w-full items-center justify-center gap-2 rounded-lg border border-dashed border-[#D4D4D8] bg-[#F8F8FA] py-2 text-xs font-medium text-[#18181B] transition hover:border-[#18181B] hover:bg-white"
+            className="flex w-full items-center justify-center gap-2 rounded-lg border border-dashed border-studio-line bg-studio-soft py-2 text-xs font-medium text-studio-ink transition hover:border-studio-accent hover:bg-studio-paper"
           >
             <Upload className="h-3.5 w-3.5" />
             <span>上传自定义图片</span>
@@ -689,9 +689,9 @@ export const GoodsWorkshop: React.FC<GoodsWorkshopProps> = ({
       </div>
 
       {/* PART 2a: Fixed-Height Preview Stage */}
-      <div className="shrink-0 border-b border-[#ECECEF] bg-white px-3 py-2.5">
+      <div className="shrink-0 border-b border-studio-line bg-studio-paper px-3 py-2.5">
         <div className="mb-1.5 flex items-center justify-between">
-          <span className="text-[11px] font-medium text-[#71717A]">
+          <span className="text-[11px] font-medium text-studio-secondary">
             {supportsWand && cutoutMode === 'wand' && wandPickingMode
               ? '点选去除背景'
               : '预览'}
@@ -700,7 +700,7 @@ export const GoodsWorkshop: React.FC<GoodsWorkshopProps> = ({
             <button
               type="button"
               onClick={() => setWandPickingMode(false)}
-              className="text-[11px] font-medium text-[#18181B] hover:underline"
+              className="text-[11px] font-medium text-studio-ink hover:underline"
             >
               返回预览
             </button>
@@ -708,7 +708,7 @@ export const GoodsWorkshop: React.FC<GoodsWorkshopProps> = ({
         </div>
 
         {supportsWand && cutoutMode === 'wand' && wandPickingMode && sourceUrl ? (
-          <div className="checkerboard-pastel relative flex h-[172px] select-none items-center justify-center overflow-hidden rounded-lg border border-[#D4D4D8]">
+          <div className="checkerboard-pastel relative flex h-[172px] select-none items-center justify-center overflow-hidden rounded-lg border border-studio-line">
             <div
               onClick={(e) => {
                 const rect = e.currentTarget.getBoundingClientRect();
@@ -742,7 +742,7 @@ export const GoodsWorkshop: React.FC<GoodsWorkshopProps> = ({
                     left: `${seed.ny >= 0 ? seed.nx * 100 : 0}%`,
                     top: `${seed.ny * 100}%`,
                   }}
-                  className="pointer-events-none absolute flex h-4 w-4 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-white bg-[#18181B] text-[9px] font-medium text-white shadow"
+                  className="pointer-events-none absolute flex h-4 w-4 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-white bg-studio-brand text-[9px] font-medium text-white shadow"
                 >
                   {idx + 1}
                 </span>
@@ -763,7 +763,7 @@ export const GoodsWorkshop: React.FC<GoodsWorkshopProps> = ({
               const file = e.dataTransfer.files?.[0];
               if (file) handleFileSelected(file);
             }}
-            className="checkerboard-pastel flex h-[172px] w-full flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-[#D4D4D8] text-[#71717A] transition hover:border-[#18181B] hover:text-[#18181B]"
+            className="checkerboard-pastel flex h-[172px] w-full flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-studio-line text-studio-secondary transition hover:border-studio-accent hover:text-studio-ink"
           >
             <Upload className="h-5 w-5" />
             <span className="text-xs font-medium">上传自定义图片预览</span>
@@ -779,7 +779,7 @@ export const GoodsWorkshop: React.FC<GoodsWorkshopProps> = ({
                 initOffY: offsetY,
               };
             }}
-            className="checkerboard-pastel relative flex h-[172px] cursor-grab select-none items-center justify-center overflow-hidden rounded-lg border border-[#ECECEF] active:cursor-grabbing"
+            className="checkerboard-pastel relative flex h-[172px] cursor-grab select-none items-center justify-center overflow-hidden rounded-lg border border-studio-line active:cursor-grabbing"
           >
             {previewResult ? (
               <div className="relative flex max-h-[154px] max-w-[90%] items-center justify-center">
@@ -809,7 +809,7 @@ export const GoodsWorkshop: React.FC<GoodsWorkshopProps> = ({
 
         {/* Compact Zoom Slider */}
         <div className={`mt-2 flex items-center gap-2 ${!sourceUrl ? 'opacity-45' : ''}`}>
-          <span className="text-[11px] font-medium text-[#71717A]">缩放</span>
+          <span className="text-[11px] font-medium text-studio-secondary">缩放</span>
           <input
             type="range"
             min={1}
@@ -820,7 +820,7 @@ export const GoodsWorkshop: React.FC<GoodsWorkshopProps> = ({
             onChange={(e) => setCropZoom(parseFloat(e.target.value))}
             className="pastel-slider flex-1 disabled:cursor-not-allowed"
           />
-          <span className="w-8 text-right text-[11px] font-medium tabular-nums text-[#52525B]">
+          <span className="w-8 text-right text-[11px] font-medium tabular-nums text-studio-ink">
             {cropZoom.toFixed(1)}x
           </span>
           <button
@@ -832,7 +832,7 @@ export const GoodsWorkshop: React.FC<GoodsWorkshopProps> = ({
               setCropZoom(1);
             }}
             title="重置构图"
-            className="flex h-6 w-6 items-center justify-center rounded-md text-[#71717A] transition hover:bg-[#F1F2F6] hover:text-[#18181B] disabled:pointer-events-none"
+            className="flex h-6 w-6 items-center justify-center rounded-md text-studio-secondary transition hover:bg-studio-soft hover:text-studio-ink disabled:pointer-events-none"
           >
             <RotateCcw className="h-3 w-3" />
           </button>
@@ -861,14 +861,14 @@ export const GoodsWorkshop: React.FC<GoodsWorkshopProps> = ({
         </div>
 
         {/* Single Flat White Craft Settings Section */}
-        <div className="space-y-3 rounded-xl border border-[#ECECEF] bg-white p-3">
+        <div className="space-y-3 rounded-xl border border-studio-line bg-studio-paper p-3">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold text-[#71717A]">工艺设置</span>
+            <span className="text-[11px] font-semibold text-studio-secondary">工艺设置</span>
           </div>
 
           {/* Stand & Keychain smart cutout switch */}
           {(goodsType === 'stand' || goodsType === 'keychain') && (
-            <div className="border-b border-[#ECECEF] pb-2">
+            <div className="border-b border-studio-line pb-2">
               <ToggleRow
                 label="智能人物抠图"
                 checked={cutoutMode === 'ai'}
@@ -883,7 +883,7 @@ export const GoodsWorkshop: React.FC<GoodsWorkshopProps> = ({
           {/* Wand-capable cutout segmented bar */}
           {supportsWand && (
             <div className="space-y-2.5">
-              <div className="grid grid-cols-3 gap-0.5 rounded-lg bg-[#F1F2F6] p-0.5">
+              <div className="grid grid-cols-3 gap-0.5 rounded-lg bg-studio-soft p-0.5">
                 <button
                   type="button"
                   onClick={() => {
@@ -926,14 +926,14 @@ export const GoodsWorkshop: React.FC<GoodsWorkshopProps> = ({
               </div>
 
               {cutoutMode === 'wand' && (
-                <div className="space-y-2 border-t border-[#ECECEF] pt-2">
+                <div className="space-y-2 border-t border-studio-line pt-2">
                   <ToggleRow
                     label="主体防误抠保护"
                     checked={wandProtectSubject}
                     onChange={setWandProtectSubject}
                   />
                   <div className="flex items-center gap-2">
-                    <span className="shrink-0 text-[11px] font-medium text-[#71717A]">
+                    <span className="shrink-0 text-[11px] font-medium text-studio-secondary">
                       容差
                     </span>
                     <input
@@ -957,7 +957,7 @@ export const GoodsWorkshop: React.FC<GoodsWorkshopProps> = ({
                       }}
                       className="pastel-slider flex-1"
                     />
-                    <span className="w-6 text-right text-[11px] font-medium tabular-nums text-[#52525B]">
+                    <span className="w-6 text-right text-[11px] font-medium tabular-nums text-studio-ink">
                       {wandTolerance}
                     </span>
                   </div>
@@ -965,7 +965,7 @@ export const GoodsWorkshop: React.FC<GoodsWorkshopProps> = ({
                     <button
                       type="button"
                       onClick={() => setWandPickingMode((v) => !v)}
-                      className="rounded-md bg-[#F1F2F6] px-2.5 py-1 text-[11px] font-medium text-[#18181B] transition hover:bg-[#E4E4E7]"
+                      className="rounded-md bg-studio-soft px-2.5 py-1 text-[11px] font-medium text-studio-ink transition hover:bg-studio-soft"
                     >
                       {wandPickingMode ? '完成点选' : '进入点选'}
                     </button>
@@ -974,7 +974,7 @@ export const GoodsWorkshop: React.FC<GoodsWorkshopProps> = ({
                         type="button"
                         disabled={wandSeeds.length === 0}
                         onClick={() => setWandSeeds((prev) => prev.slice(0, -1))}
-                        className="flex items-center gap-1 rounded-md bg-[#F1F2F6] px-2 py-1 text-[11px] font-medium text-[#52525B] transition hover:bg-[#E4E4E7] disabled:opacity-40"
+                        className="flex items-center gap-1 rounded-md bg-studio-soft px-2 py-1 text-[11px] font-medium text-studio-ink transition hover:bg-studio-soft disabled:opacity-40"
                       >
                         <Undo2 className="h-3 w-3" />
                         <span>撤销</span>
@@ -986,7 +986,7 @@ export const GoodsWorkshop: React.FC<GoodsWorkshopProps> = ({
                           setWandSeeds([]);
                           setWandCutoutUrl(null);
                         }}
-                        className="rounded-md bg-[#F1F2F6] px-2 py-1 text-[11px] font-medium text-[#DC2626] transition hover:bg-[#FEF2F2] disabled:opacity-40"
+                        className="rounded-md bg-studio-soft px-2 py-1 text-[11px] font-medium text-[#DC2626] transition hover:bg-[#FEF2F2] disabled:opacity-40"
                       >
                         清空
                       </button>
@@ -996,7 +996,7 @@ export const GoodsWorkshop: React.FC<GoodsWorkshopProps> = ({
               )}
 
               {goodsType === 'quicksand' && !sourceHasNativeAlpha && (
-                <div className="grid grid-cols-2 gap-0.5 rounded-lg bg-[#F1F2F6] p-0.5">
+                <div className="grid grid-cols-2 gap-0.5 rounded-lg bg-studio-soft p-0.5">
                   <button
                     type="button"
                     onClick={() => setQuicksandUsePhotoBg(true)}
@@ -1061,7 +1061,7 @@ export const GoodsWorkshop: React.FC<GoodsWorkshopProps> = ({
                   onClick={() => setAcrylicShape(opt.id)}
                   className={`rounded-md px-2 py-1.5 text-[11px] font-medium transition ${
                     opt.disabled
-                      ? 'cursor-not-allowed bg-[#F8F8FA] text-[#C4C4C8]'
+                      ? 'cursor-not-allowed bg-studio-soft text-[#C4C4C8]'
                       : pillClass(acrylicShape === opt.id)
                   }`}
                 >
@@ -1075,7 +1075,7 @@ export const GoodsWorkshop: React.FC<GoodsWorkshopProps> = ({
           {goodsType === 'poster' && (
             <div className="space-y-3">
               <div>
-                <span className="mb-1.5 block text-[11px] font-medium text-[#71717A]">
+                <span className="mb-1.5 block text-[11px] font-medium text-studio-secondary">
                   比例
                 </span>
                 <div className="grid grid-cols-5 gap-1">
@@ -1095,7 +1095,7 @@ export const GoodsWorkshop: React.FC<GoodsWorkshopProps> = ({
               </div>
 
               <div>
-                <span className="mb-1.5 block text-[11px] font-medium text-[#71717A]">
+                <span className="mb-1.5 block text-[11px] font-medium text-studio-secondary">
                   边框
                 </span>
                 <div className="grid grid-cols-3 gap-1.5">
@@ -1120,7 +1120,7 @@ export const GoodsWorkshop: React.FC<GoodsWorkshopProps> = ({
                 </div>
               </div>
 
-              <div className="border-t border-[#ECECEF] pt-2">
+              <div className="border-t border-studio-line pt-2">
                 <ToggleRow
                   label="默认贴左墙"
                   checked={posterLeftWallSkew}
@@ -1178,9 +1178,9 @@ export const GoodsWorkshop: React.FC<GoodsWorkshopProps> = ({
 
           {/* Quicksand */}
           {goodsType === 'quicksand' && (
-            <div className="space-y-3 border-t border-[#ECECEF] pt-2.5">
+            <div className="space-y-3 border-t border-studio-line pt-2.5">
               <div>
-                <span className="mb-1.5 block text-[11px] font-medium text-[#71717A]">
+                <span className="mb-1.5 block text-[11px] font-medium text-studio-secondary">
                   快捷预设
                 </span>
                 <div className="grid grid-cols-3 gap-1.5">
@@ -1220,7 +1220,7 @@ export const GoodsWorkshop: React.FC<GoodsWorkshopProps> = ({
               {/* Layer List Header */}
               <div>
                 <div className="mb-1 flex items-center justify-between">
-                  <span className="text-[11px] font-medium text-[#71717A]">
+                  <span className="text-[11px] font-medium text-studio-secondary">
                     流沙分层
                   </span>
                   <button
@@ -1257,7 +1257,7 @@ export const GoodsWorkshop: React.FC<GoodsWorkshopProps> = ({
                         return next;
                       });
                     }}
-                    className="flex items-center gap-0.5 rounded-md px-1.5 py-0.5 text-[11px] font-medium text-[#18181B] transition hover:bg-[#F1F2F6] disabled:cursor-not-allowed disabled:text-[#A1A1AA] disabled:hover:bg-transparent"
+                    className="flex items-center gap-0.5 rounded-md px-1.5 py-0.5 text-[11px] font-medium text-studio-ink transition hover:bg-studio-soft disabled:cursor-not-allowed disabled:text-studio-secondary disabled:hover:bg-transparent"
                   >
                     <Plus className="h-3 w-3" />
                     <span>
@@ -1269,7 +1269,7 @@ export const GoodsWorkshop: React.FC<GoodsWorkshopProps> = ({
                 </div>
 
                 {/* Compact Photoshop-style Collapsible Layer Rows */}
-                <div className="divide-y divide-[#ECECEF] border-t border-[#ECECEF]">
+                <div className="divide-y divide-[#ECECEF] border-t border-studio-line">
                   {quicksandRecipes.map((layer, idx) => {
                     const isCollapsed = Boolean(collapsedRecipeIds[layer.id]);
                     const isColorOpen = inlineColorLayerId === layer.id;
@@ -1288,7 +1288,7 @@ export const GoodsWorkshop: React.FC<GoodsWorkshopProps> = ({
                               [layer.id]: !prev[layer.id],
                             }))
                           }
-                          className="-mx-1 flex cursor-pointer items-center justify-between gap-2 rounded-md px-1 py-1 transition hover:bg-[#F8F8FA]"
+                          className="-mx-1 flex cursor-pointer items-center justify-between gap-2 rounded-md px-1 py-1 transition hover:bg-studio-soft"
                         >
                           <div className="flex min-w-0 flex-1 items-center gap-2">
                             <button
@@ -1302,15 +1302,15 @@ export const GoodsWorkshop: React.FC<GoodsWorkshopProps> = ({
                               title="调整颜色"
                               className={`h-4 w-4 shrink-0 rounded-full border transition ${
                                 isColorOpen
-                                  ? 'border-[#18181B] ring-2 ring-[#18181B]/20'
+                                  ? 'border-studio-accent ring-2 ring-studio-accent/20'
                                   : 'border-black/15 hover:scale-110'
                               }`}
                               style={{ backgroundColor: layer.color }}
                             />
-                            <span className="shrink-0 text-xs font-medium text-[#18181B]">
+                            <span className="shrink-0 text-xs font-medium text-studio-ink">
                               流沙 #{idx + 1}
                             </span>
-                            <span className="truncate text-[11px] text-[#8E8E93]">
+                            <span className="truncate text-[11px] text-studio-secondary">
                               {shapeShort} · {layer.size.toFixed(2)}x · {densityLabel}
                             </span>
                           </div>
@@ -1331,12 +1331,12 @@ export const GoodsWorkshop: React.FC<GoodsWorkshopProps> = ({
                                   );
                                 }}
                                 title="移除"
-                                className="flex h-5 w-5 items-center justify-center rounded text-[#A1A1AA] transition hover:bg-[#FEF2F2] hover:text-[#DC2626]"
+                                className="flex h-5 w-5 items-center justify-center rounded text-studio-secondary transition hover:bg-[#FEF2F2] hover:text-[#DC2626]"
                               >
                                 <X className="h-3 w-3" />
                               </button>
                             )}
-                            <span className="flex h-5 w-5 items-center justify-center text-[#8E8E93]">
+                            <span className="flex h-5 w-5 items-center justify-center text-studio-secondary">
                               {isCollapsed ? (
                                 <ChevronRight className="h-3.5 w-3.5" />
                               ) : (
@@ -1361,7 +1361,7 @@ export const GoodsWorkshop: React.FC<GoodsWorkshopProps> = ({
                           <div className="mt-2 space-y-2.5 pb-1 pl-6 pr-0.5">
                             {/* Shape */}
                             <div>
-                              <span className="mb-1 block text-[11px] font-medium text-[#71717A]">
+                              <span className="mb-1 block text-[11px] font-medium text-studio-secondary">
                                 形状
                               </span>
                               <div className="grid grid-cols-3 gap-1">
@@ -1382,7 +1382,7 @@ export const GoodsWorkshop: React.FC<GoodsWorkshopProps> = ({
 
                             {/* Grain Size (single continuous slider only) */}
                             <div className="flex items-center gap-2">
-                              <span className="shrink-0 text-[11px] font-medium text-[#71717A]">
+                              <span className="shrink-0 text-[11px] font-medium text-studio-secondary">
                                 粒径
                               </span>
                               <input
@@ -1398,17 +1398,17 @@ export const GoodsWorkshop: React.FC<GoodsWorkshopProps> = ({
                                 }
                                 className="pastel-slider flex-1"
                               />
-                              <span className="w-9 text-right text-[11px] font-medium tabular-nums text-[#52525B]">
+                              <span className="w-9 text-right text-[11px] font-medium tabular-nums text-studio-ink">
                                 {layer.size.toFixed(2)}x
                               </span>
                             </div>
 
                             {/* Density Segmented Control */}
                             <div className="flex items-center gap-2">
-                              <span className="shrink-0 text-[11px] font-medium text-[#71717A]">
+                              <span className="shrink-0 text-[11px] font-medium text-studio-secondary">
                                 浓度
                               </span>
-                              <div className="grid flex-1 grid-cols-3 gap-0.5 rounded-lg bg-[#F1F2F6] p-0.5">
+                              <div className="grid flex-1 grid-cols-3 gap-0.5 rounded-lg bg-studio-soft p-0.5">
                                 {SAND_DENSITY_META.map((dm) => (
                                   <button
                                     key={dm.id}
@@ -1436,7 +1436,7 @@ export const GoodsWorkshop: React.FC<GoodsWorkshopProps> = ({
           {/* Card */}
           {goodsType === 'card' && (
             <div className="space-y-2.5">
-              <div className="grid grid-cols-4 gap-0.5 rounded-lg bg-[#F1F2F6] p-0.5">
+              <div className="grid grid-cols-4 gap-0.5 rounded-lg bg-studio-soft p-0.5">
                 {(
                   [
                     { id: 'photocard', label: '小卡' },
@@ -1479,7 +1479,7 @@ export const GoodsWorkshop: React.FC<GoodsWorkshopProps> = ({
               </div>
 
               {cardSubType === 'photocard' && (
-                <div className="space-y-2 border-t border-[#ECECEF] pt-2">
+                <div className="space-y-2 border-t border-studio-line pt-2">
                   <div className="grid grid-cols-2 gap-1.5">
                     <button
                       type="button"
@@ -1511,7 +1511,7 @@ export const GoodsWorkshop: React.FC<GoodsWorkshopProps> = ({
                       value={polaroidCaption}
                       onChange={(e) => setPolaroidCaption(e.target.value)}
                       placeholder="底部签名文字..."
-                      className="w-full rounded-lg border border-[#E4E4E7] bg-[#F8F8FA] px-2.5 py-1.5 text-xs text-[#18181B] outline-none placeholder:text-[#A1A1AA] focus:border-[#18181B] focus:bg-white"
+                      className="w-full rounded-lg border border-studio-line bg-studio-soft px-2.5 py-1.5 text-xs text-studio-ink outline-none placeholder:text-studio-secondary focus:border-studio-accent focus:bg-studio-paper"
                     />
                   )}
                 </div>
@@ -1589,14 +1589,14 @@ export const GoodsWorkshop: React.FC<GoodsWorkshopProps> = ({
 
           {/* Figure */}
           {goodsType === 'figure' && (
-            <div className="space-y-3 border-t border-[#ECECEF] pt-2.5">
+            <div className="space-y-3 border-t border-studio-line pt-2.5">
               {__WEB_BUILD__ && (
                 <>
                   <div>
-                    <span className="mb-1.5 block text-[11px] font-medium text-[#71717A]">
+                    <span className="mb-1.5 block text-[11px] font-medium text-studio-secondary">
                       模型来源
                     </span>
-                    <div className="grid grid-cols-2 gap-0.5 rounded-lg bg-[#F1F2F6] p-0.5">
+                    <div className="grid grid-cols-2 gap-0.5 rounded-lg bg-studio-soft p-0.5">
                       <button
                         type="button"
                         onClick={() => setFigureSourceMode('2d-sculpt')}
@@ -1639,10 +1639,10 @@ export const GoodsWorkshop: React.FC<GoodsWorkshopProps> = ({
                           const file = e.dataTransfer.files?.[0];
                           if (file) handleGlbSelected(file);
                         }}
-                        className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-dashed border-[#D4D4D8] bg-[#F8F8FA] px-3 py-2 transition hover:border-[#18181B]"
+                        className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-dashed border-studio-line bg-studio-soft px-3 py-2 transition hover:border-studio-accent"
                       >
-                        <Upload className="h-4 w-4 shrink-0 text-[#52525B]" />
-                        <span className="min-w-0 flex-1 truncate text-xs font-medium text-[#18181B]">
+                        <Upload className="h-4 w-4 shrink-0 text-studio-ink" />
+                        <span className="min-w-0 flex-1 truncate text-xs font-medium text-studio-ink">
                           {figureGlbName || '选择 .glb / .gltf 文件'}
                         </span>
                       </div>
@@ -1654,7 +1654,7 @@ export const GoodsWorkshop: React.FC<GoodsWorkshopProps> = ({
               {(!__WEB_BUILD__ || figureSourceMode === '2d-sculpt') && (
                 <>
                   <div>
-                    <span className="mb-1.5 block text-[11px] font-medium text-[#71717A]">
+                    <span className="mb-1.5 block text-[11px] font-medium text-studio-secondary">
                       涂装
                     </span>
                     <div className="grid grid-cols-3 gap-1.5">
@@ -1680,7 +1680,7 @@ export const GoodsWorkshop: React.FC<GoodsWorkshopProps> = ({
                   </div>
 
                   <div>
-                    <span className="mb-1.5 block text-[11px] font-medium text-[#71717A]">
+                    <span className="mb-1.5 block text-[11px] font-medium text-studio-secondary">
                       背壳
                     </span>
                     <div className="grid grid-cols-3 gap-1.5">
@@ -1708,8 +1708,8 @@ export const GoodsWorkshop: React.FC<GoodsWorkshopProps> = ({
               )}
 
               {/* Base & Nameplate */}
-              <div className="space-y-2.5 border-t border-[#ECECEF] pt-2.5">
-                <span className="block text-[11px] font-medium text-[#71717A]">
+              <div className="space-y-2.5 border-t border-studio-line pt-2.5">
+                <span className="block text-[11px] font-medium text-studio-secondary">
                   地台
                 </span>
                 <div className="grid grid-cols-2 gap-1.5">
@@ -1741,15 +1741,15 @@ export const GoodsWorkshop: React.FC<GoodsWorkshopProps> = ({
                       onClick={() => setShowFigureColorPicker((v) => !v)}
                       className={`flex items-center gap-1.5 rounded-md border px-2 py-1 transition ${
                         showFigureColorPicker
-                          ? 'border-[#18181B] bg-[#F8F8FA]'
-                          : 'border-[#E4E4E7] bg-white hover:border-[#A1A1AA]'
+                          ? 'border-studio-accent bg-studio-soft'
+                          : 'border-studio-line bg-studio-paper hover:border-studio-accent'
                       }`}
                     >
                       <span
                         className="h-3.5 w-3.5 rounded-full border border-black/15"
                         style={{ backgroundColor: figureBaseColor }}
                       />
-                      <span className="font-mono text-[10px] font-medium text-[#18181B]">
+                      <span className="font-mono text-[10px] font-medium text-studio-ink">
                         {figureBaseColor.toUpperCase()}
                       </span>
                     </button>
@@ -1761,7 +1761,7 @@ export const GoodsWorkshop: React.FC<GoodsWorkshopProps> = ({
                           onClick={() => setFigureBaseColor(hex)}
                           className={`h-4 w-4 rounded-full border transition hover:scale-110 ${
                             figureBaseColor.toUpperCase() === hex
-                              ? 'border-[#18181B] ring-1 ring-[#18181B] ring-offset-1'
+                              ? 'border-studio-accent ring-1 ring-studio-accent ring-offset-1'
                               : 'border-black/15'
                           }`}
                           style={{ backgroundColor: hex }}
@@ -1792,13 +1792,13 @@ export const GoodsWorkshop: React.FC<GoodsWorkshopProps> = ({
                   value={figureNameplate}
                   onChange={(e) => setFigureNameplate(e.target.value)}
                   placeholder="铭牌刻字..."
-                  className="w-full rounded-lg border border-[#E4E4E7] bg-[#F8F8FA] px-2.5 py-1.5 text-xs text-[#18181B] outline-none placeholder:text-[#A1A1AA] focus:border-[#18181B] focus:bg-white"
+                  className="w-full rounded-lg border border-studio-line bg-studio-soft px-2.5 py-1.5 text-xs text-studio-ink outline-none placeholder:text-studio-secondary focus:border-studio-accent focus:bg-studio-paper"
                 />
               </div>
 
               {/* Packaging */}
-              <div className="border-t border-[#ECECEF] pt-2.5">
-                <span className="mb-1.5 block text-[11px] font-medium text-[#71717A]">
+              <div className="border-t border-studio-line pt-2.5">
+                <span className="mb-1.5 block text-[11px] font-medium text-studio-secondary">
                   包装形态
                 </span>
                 <div className="grid grid-cols-3 gap-1.5">
@@ -1828,13 +1828,13 @@ export const GoodsWorkshop: React.FC<GoodsWorkshopProps> = ({
       </div>
 
       {/* PART 3: Sticky Footer */}
-      <div className="shrink-0 space-y-2 border-t border-[#ECECEF] bg-white px-3 py-2.5">
+      <div className="shrink-0 space-y-2 border-t border-studio-line bg-studio-paper px-3 py-2.5">
         <input
           type="text"
           value={customName}
           onChange={(e) => setCustomName(e.target.value)}
           placeholder="输入周边名称..."
-          className="w-full rounded-lg border border-[#E4E4E7] bg-[#F8F8FA] px-2.5 py-1.5 text-xs font-medium text-[#18181B] outline-none transition placeholder:text-[#A1A1AA] focus:border-[#18181B] focus:bg-white"
+          className="w-full rounded-lg border border-studio-line bg-studio-soft px-2.5 py-1.5 text-xs font-medium text-studio-ink outline-none transition placeholder:text-studio-secondary focus:border-studio-accent focus:bg-studio-paper"
         />
 
         <div className="grid grid-cols-2 gap-2">
@@ -1845,7 +1845,7 @@ export const GoodsWorkshop: React.FC<GoodsWorkshopProps> = ({
               const payload = buildPayload();
               if (payload) onSaveToBox(payload);
             }}
-            className="rounded-lg border border-[#D4D4D8] bg-white py-2 text-xs font-medium text-[#18181B] transition hover:bg-[#F4F4F6] disabled:opacity-40"
+            className="rounded-lg border border-studio-line bg-studio-paper py-2 text-xs font-medium text-studio-ink transition hover:bg-studio-soft disabled:opacity-40"
           >
             存入谷子盒
           </button>
@@ -1856,7 +1856,7 @@ export const GoodsWorkshop: React.FC<GoodsWorkshopProps> = ({
               const payload = buildPayload();
               if (payload) onCreateAndPlace(payload);
             }}
-            className="rounded-lg bg-[#18181B] py-2 text-xs font-medium text-white transition hover:bg-[#27272A] disabled:opacity-40"
+            className="rounded-lg bg-studio-brand py-2 text-xs font-medium text-white transition hover:brightness-110 disabled:opacity-40"
           >
             摆入房间
           </button>

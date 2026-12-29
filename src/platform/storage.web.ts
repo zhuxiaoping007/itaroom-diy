@@ -1,29 +1,20 @@
 import { GoodsAsset, RoomPersistedState } from '../types/room';
-import { resolveQuicksandRecipes } from '../constants/roomConfig';
+import {
+  Archive,
+  Slot,
+  ReadResult,
+  WriteResult,
+  legacyArchive,
+  validateArchive,
+  readFailure,
+  serial,
+} from './archive';
 
-const DB_NAME = 'itaroom_web_db_v1';
+const DB_NAME =
+  typeof __TOY_BUILD__ !== 'undefined' && __TOY_BUILD__ ? 'itaroom_toy_db_v1' : 'itaroom_web_db_v1';
 const STORE_NAME = 'kv';
 const GOODS_BOX_KEY = 'itaroom_goods_box_v2';
 const ROOM_STATE_KEY = 'itaroom_room_state_3d_v5';
-
-export type StorageLoadStatus =
-  | 'ok'
-  | 'empty'
-  | 'unavailable'
-  | 'version_too_low'
-  | 'error';
-
-export interface StorageReadResult<T> {
-  status: StorageLoadStatus;
-  data?: T;
-  message?: string;
-}
-
-export interface StorageWriteResult {
-  ok: boolean;
-  status: 'ok' | 'unavailable' | 'version_too_low' | 'quota_exceeded' | 'error';
-  message?: string;
-}
 
 function openWebDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -43,115 +34,99 @@ function openWebDb(): Promise<IDBDatabase> {
   });
 }
 
-async function idbGet<T>(key: string): Promise<T | undefined> {
-  const db = await openWebDb();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(STORE_NAME, 'readonly');
-    const store = tx.objectStore(STORE_NAME);
-    const req = store.get(key);
-    req.onsuccess = () => resolve(req.result as T | undefined);
-    req.onerror = () => reject(req.error ?? new Error('IndexedDB get error'));
-  });
-}
+const REVISION = 'itaroom_revision';
+const SLOT_KEYS = [0, 1, 2].map((i) => 'itaroom_slot_' + i);
+let revision: string | undefined;
+let saved: Archive | undefined;
 
-async function idbSet(key: string, value: unknown): Promise<void> {
-  const db = await openWebDb();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(STORE_NAME, 'readwrite');
-    const store = tx.objectStore(STORE_NAME);
-    const req = store.put(value, key);
-    req.onsuccess = () => resolve();
-    req.onerror = () => reject(req.error ?? new Error('IndexedDB put error'));
-  });
-}
-
-async function idbDel(key: string): Promise<void> {
-  const db = await openWebDb();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(STORE_NAME, 'readwrite');
-    const store = tx.objectStore(STORE_NAME);
-    const req = store.delete(key);
-    req.onsuccess = () => resolve();
-    req.onerror = () => reject(req.error ?? new Error('IndexedDB delete error'));
-  });
-}
-
-export async function loadGoodsBoxSafe(): Promise<StorageReadResult<GoodsAsset[]>> {
-  try {
-    const data = await idbGet<GoodsAsset[]>(GOODS_BOX_KEY);
-    if (!Array.isArray(data) || data.length === 0) {
-      return { status: 'empty', data: [] };
+export function loadArchiveSafe(): Promise<ReadResult> {
+  return serial(async () => {
+    try {
+      const db = await openWebDb();
+      const store = db.transaction(STORE_NAME).objectStore(STORE_NAME);
+      db.close();
+      const read = <T>(key: string) =>
+        new Promise<T | undefined>((resolve, reject) => {
+          const req = store.get(key);
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error);
+        });
+      const [version, goodsBox, room, ...slots] = await Promise.all([
+        read<string>(REVISION),
+        read<GoodsAsset[]>(GOODS_BOX_KEY),
+        read<Partial<RoomPersistedState> & { allow360Orbit?: boolean }>(ROOM_STATE_KEY),
+        ...SLOT_KEYS.map((key) => read<Slot>(key)),
+      ] as const);
+      revision = version;
+      saved = undefined;
+      if (version === undefined) return legacyArchive(goodsBox, room);
+      if (!room || !goodsBox) return readFailure;
+      const result = validateArchive({
+        current: { goodsBox, room, allow360Orbit: room.allow360Orbit },
+        slots: slots.map((slot) => slot ?? null),
+      });
+      if (result.status === 'ok') saved = result.data;
+      return result;
+    } catch {
+      return readFailure;
     }
-    const normalized = data.map((item) =>
-      item &&
-      item.type === 'quicksand' &&
-      (!item.quicksandRecipes || item.quicksandRecipes.length === 0)
-        ? { ...item, quicksandRecipes: resolveQuicksandRecipes(item) }
-        : item
-    );
-    return { status: 'ok', data: normalized };
-  } catch (err) {
-    console.warn('Failed to load goods box from IndexedDB:', err);
-    return { status: 'error', message: '读取本地 IndexedDB 谷子盒失败' };
-  }
+  });
 }
 
-export async function saveGoodsBoxSafe(items: GoodsAsset[]): Promise<StorageWriteResult> {
-  try {
-    await idbSet(GOODS_BOX_KEY, items);
-    return { ok: true, status: 'ok' };
-  } catch (err) {
-    console.warn('Failed to save goods box to IndexedDB:', err);
-    return { ok: false, status: 'error', message: '保存到本地 IndexedDB 失败' };
-  }
+export function saveArchiveSafe(data: Archive): Promise<WriteResult> {
+  return serial(async () => {
+    const version = Date.now().toString(36) + Math.random().toString(36).slice(2);
+    let stale = false;
+    try {
+      const db = await openWebDb();
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      db.close();
+      await new Promise<void>((resolve, reject) => {
+        tx.oncomplete = () => resolve();
+        tx.onabort = () => reject(tx.error);
+        const store = tx.objectStore(STORE_NAME);
+        const check = store.get(REVISION);
+        check.onsuccess = () => {
+          // Another tab may already have committed changes to one of the slots.
+          stale = check.result !== revision;
+          if (stale) return tx.abort();
+          try {
+            const { goodsBox, room, allow360Orbit } = data.current;
+            // During a drag only the room changes. Do not clone the entire media library.
+            if (goodsBox !== saved?.current.goodsBox) store.put(goodsBox, GOODS_BOX_KEY);
+            store.put({ ...room, allow360Orbit }, ROOM_STATE_KEY);
+            data.slots.forEach((slot, i) => {
+              if (slot === saved?.slots[i]) return;
+              if (slot) store.put(slot, SLOT_KEYS[i]);
+              else store.delete(SLOT_KEYS[i]);
+            });
+            store.put(version, REVISION);
+          } catch {
+            tx.abort();
+          }
+        };
+      });
+      revision = version;
+      saved = data;
+      return { ok: true };
+    } catch {
+      return {
+        ok: false,
+        message: stale
+          ? '其他页面已更新房间，请重新打开后再保存'
+          : '本地存储写入失败，已保留上次存档，请检查剩余空间',
+      };
+    }
+  });
 }
 
-export async function loadRoomStateSafe(): Promise<
-  StorageReadResult<Partial<RoomPersistedState>>
-> {
+export async function getStorageQuotaInfo(): Promise<{ usedBytes: number; limitBytes: number } | null> {
   try {
-    const data = await idbGet<Partial<RoomPersistedState>>(ROOM_STATE_KEY);
-    if (!data) return { status: 'empty' };
-    return { status: 'ok', data };
-  } catch (err) {
-    console.warn('Failed to load 3D room state from IndexedDB:', err);
-    return { status: 'error', message: '读取本地 IndexedDB 房间状态失败' };
-  }
-}
-
-export async function saveRoomStateSafe(
-  state: RoomPersistedState
-): Promise<StorageWriteResult> {
-  try {
-    await idbSet(ROOM_STATE_KEY, state);
-    return { ok: true, status: 'ok' };
-  } catch (err) {
-    console.warn('Failed to save 3D room state to IndexedDB:', err);
-    return { ok: false, status: 'error', message: '保存房间状态到本地 IndexedDB 失败' };
-  }
-}
-
-export async function clearRoomOnlySafe(): Promise<StorageWriteResult> {
-  try {
-    await idbDel(ROOM_STATE_KEY);
-    return { ok: true, status: 'ok' };
+    const estimate = await navigator.storage?.estimate();
+    if (estimate?.usage !== undefined && estimate.quota)
+      return { usedBytes: estimate.usage, limitBytes: estimate.quota };
   } catch {
-    return { ok: false, status: 'error', message: '清空房间缓存失败' };
+    /* Storage estimates are optional. */
   }
-}
-
-export async function clearAllStorageSafe(): Promise<StorageWriteResult> {
-  try {
-    await Promise.all([idbDel(GOODS_BOX_KEY), idbDel(ROOM_STATE_KEY)]);
-    return { ok: true, status: 'ok' };
-  } catch {
-    return { ok: false, status: 'error', message: '清空全部缓存失败' };
-  }
-}
-
-export async function getStorageQuotaInfo(): Promise<{
-  usedBytes: number;
-  limitBytes: number;
-} | null> {
   return null;
 }

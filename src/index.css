@@ -64,13 +64,13 @@
   background: #a1a1aa;
 }
 
-/* Neutral studio range slider */
+/* Shared material and export controls */
 input[type='range'].pastel-slider {
   -webkit-appearance: none;
   appearance: none;
   height: 4px;
   border-radius: 9999px;
-  background: #e4e4e7;
+  background: var(--line, #e4e4e7);
   outline: none;
 }
 
@@ -80,7 +80,7 @@ input[type='range'].pastel-slider::-webkit-slider-thumb {
   width: 14px;
   height: 14px;
   border-radius: 9999px;
-  background: #18181b;
+  background: var(--button, #18181b);
   border: 2px solid #ffffff;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
   cursor: pointer;

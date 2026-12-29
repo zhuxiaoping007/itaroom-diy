@@ -1,22 +1,22 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Archive,
+  CircleAlert,
+  Check,
   BedDouble,
-  Camera,
   Compass,
-  Mountain,
-  Palette,
+  Gauge,
+  House,
+  LampDesk,
   RotateCcw,
-  SlidersHorizontal,
-  Wand2,
-  X,
+  Rows3,
 } from 'lucide-react';
+import { moveFurniture } from './three/layout';
+import { RoomSlots } from './components/Studio/RoomSlots';
+import './components/Studio/Studio.css';
 import { useRoomStore } from './hooks/useRoomStore';
 import { useXhsWindowInfo } from './hooks/useXhsWindowInfo';
 import { TopNavBar } from './components/TopNavBar';
-import { SidebarContainer } from './components/Sidebar/SidebarContainer';
-import { GoodsWorkshop } from './components/Sidebar/GoodsWorkshop';
-import { GoodsBox } from './components/Sidebar/GoodsBox';
+import { SidebarContainer, type StudioTool } from './components/Sidebar/SidebarContainer';
 import { RoomCanvas3D, RoomCanvas3DHandle } from './components/Scene3D/RoomCanvas3D';
 import { GoodsInspectorModal } from './components/Scene3D/GoodsInspectorModal';
 import { WallpaperPlayerView } from './components/Scene3D/WallpaperPlayerView';
@@ -24,13 +24,13 @@ import { MonitorWallpaperModal } from './components/Modals/MonitorWallpaperModal
 import { BeddingModal } from './components/Modals/BeddingModal';
 import { ExportModal } from './components/Modals/ExportModal';
 import { ConfirmResetModal } from './components/Modals/ConfirmResetModal';
-import { OUTDOOR_SCENES, ROOM_STYLES } from './constants/roomStyles';
+import { ROOM_STYLES } from './constants/roomStyles';
 import { triggerHaptic } from './utils/xhsBridge';
+import { downloadPngDataUrl, exportInteractiveWallpaperHtml } from '@platform/desktopExport';
 import {
-  downloadPngDataUrl,
-  exportInteractiveWallpaperHtml,
-} from '@platform/desktopExport';
-import {
+  CameraShot,
+  FurnitureId,
+  FurniturePose,
   InteractiveWallpaperPayload,
   PlacementSurface,
   WallpaperExportOptions,
@@ -40,19 +40,18 @@ function formatTimestamp(): string {
   const now = new Date();
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(
-    now.getHours()
+    now.getHours(),
   )}${pad(now.getMinutes())}`;
 }
 
-type ImagePickerTarget =
-  | { kind: 'monitor' }
-  | { kind: 'lightbox'; index: 0 | 1 }
-  | null;
+type ImagePickerTarget = { kind: 'monitor' } | { kind: 'lightbox'; index: 0 | 1 } | null;
 
-type MobileSheet = 'workshop' | 'box' | 'decor' | null;
-
-const STYLE_LIST = Object.values(ROOM_STYLES);
-const SCENE_LIST = Object.values(OUTDOOR_SCENES);
+const shots = [
+  ['home', '全屋', House],
+  ['desk', '书桌', LampDesk],
+  ['cabinet', '痛柜', Rows3],
+  ['bed', '床边', BedDouble],
+] as const;
 
 export const App: React.FC = () => {
   const store = useRoomStore();
@@ -60,9 +59,13 @@ export const App: React.FC = () => {
   const canvasRef = useRef<RoomCanvas3DHandle | null>(null);
 
   const [qualityTier, setQualityTier] = useState<'smooth' | 'high'>(() =>
-    typeof window !== 'undefined' && window.innerWidth < 1024 ? 'smooth' : 'high'
+    typeof window !== 'undefined' && window.innerWidth < 1024 ? 'smooth' : 'high',
   );
-  const [mobileSheet, setMobileSheet] = useState<MobileSheet>(null);
+  const [currentShot, setCurrentShot] = useState<CameraShot | null>('home');
+  const [activeTool, setActiveTool] = useState<StudioTool | null>(isCompactLayout ? null : 'decor');
+  const [furniture, setFurniture] = useState<FurnitureId>('desk');
+  const [slotsOpen, setSlotsOpen] = useState(false);
+  const [roomKey, setRoomKey] = useState(0);
   const [imagePickerTarget, setImagePickerTarget] = useState<ImagePickerTarget>(null);
   const [inspectedAssetId, setInspectedAssetId] = useState<string | null>(null);
   const [desktopPreviewOpen, setDesktopPreviewOpen] = useState(false);
@@ -71,7 +74,7 @@ export const App: React.FC = () => {
   const [resetModalOpen, setResetModalOpen] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [pageVisible, setPageVisible] = useState<boolean>(() =>
-    typeof document !== 'undefined' ? document.visibilityState === 'visible' : true
+    typeof document !== 'undefined' ? document.visibilityState === 'visible' : true,
   );
   const toastTimerRef = useRef<number | null>(null);
 
@@ -107,6 +110,7 @@ export const App: React.FC = () => {
       const usedAssets = store.goodsBox.filter((a) => usedAssetIds.has(a.id));
       return {
         roomState: {
+          decor: store.decor,
           placedItems: store.placedItems,
           atmosphere: store.atmosphere,
           roomStyle: store.roomStyle,
@@ -119,25 +123,28 @@ export const App: React.FC = () => {
         exportOptions,
       };
     },
-    [store]
+    [store],
   );
 
   const handleExportWebPng = useCallback(
     async (options: WallpaperExportOptions) => {
       if (!__WEB_BUILD__ || !canvasRef.current) return;
-      const dataUrl = await canvasRef.current.captureWallpaper(options, false);
-      if (!dataUrl) return;
-      downloadPngDataUrl(
-        dataUrl,
-        `itaroom-3d-wallpaper-${options.resolution}-${formatTimestamp()}.png`
-      );
-      showToast(
-        options.resolution === '4k'
-          ? '已导出 4K (3840×2160) 3D 痛房桌面壁纸！'
-          : '已导出 2K (2560×1440) 3D 痛房桌面壁纸！'
-      );
+      try {
+        const dataUrl = await canvasRef.current.captureWallpaper(options, false);
+        if (!dataUrl.startsWith('data:image/png;base64,')) throw new Error('PNG 渲染失败');
+        // Read the actual IHDR size without decoding a second full-resolution bitmap.
+        const start = dataUrl.indexOf(',') + 1;
+        const bytes = Uint8Array.from(atob(dataUrl.slice(start, start + 32)), (c) => c.charCodeAt(0));
+        const header = new DataView(bytes.buffer);
+        const width = header.getUint32(16);
+        const height = header.getUint32(20);
+        downloadPngDataUrl(dataUrl, `itaroom-3d-wallpaper-${width}x${height}-${formatTimestamp()}.png`);
+        showToast(`已导出 ${width}×${height} PNG 壁纸`);
+      } catch {
+        showToast('导出 PNG 失败，请降低分辨率后重试。');
+      }
     },
-    [showToast]
+    [showToast],
   );
 
   const handleExportWebHtml = useCallback(
@@ -150,22 +157,18 @@ export const App: React.FC = () => {
         showToast(err instanceof Error ? err.message : '导出交互式 HTML 失败');
       }
     },
-    [buildInteractivePayload, showToast]
+    [buildInteractivePayload, showToast],
   );
 
   const handleDropGoodsAsset = useCallback(
-    (
-      assetId: string,
-      placement?: { position: [number, number, number]; surface: PlacementSurface }
-    ) => {
+    (assetId: string, placement?: { position: [number, number, number]; surface: PlacementSurface }) => {
       const asset = store.assetMap.get(assetId);
-      if (asset) {
-        store.placeGoodsInRoom(asset, placement);
+      if (asset && store.placeGoodsInRoom(asset, placement)) {
         triggerHaptic('light');
         showToast(`已将「${asset.name}」吸附摆入 3D 房间`);
       }
     },
-    [store, showToast]
+    [store, showToast],
   );
 
   const desktopPreviewPayload = useMemo<InteractiveWallpaperPayload>(() => {
@@ -192,38 +195,128 @@ export const App: React.FC = () => {
     });
   }, [store.roomStyle, store.atmosphere, isCompactLayout, buildInteractivePayload]);
 
-  const inspectedAsset = inspectedAssetId
-    ? store.assetMap.get(inspectedAssetId) ?? null
-    : null;
+  const inspectedAsset = inspectedAssetId ? (store.assetMap.get(inspectedAssetId) ?? null) : null;
 
-  const isOverlayCoveringMainCanvas =
-    !pageVisible || Boolean(inspectedAsset) || desktopPreviewOpen;
+  const isOverlayCoveringMainCanvas = !pageVisible || Boolean(inspectedAsset) || desktopPreviewOpen;
+
+  const editingBlocked =
+    isOverlayCoveringMainCanvas ||
+    slotsOpen ||
+    resetModalOpen ||
+    exportModalOpen ||
+    beddingModalOpen ||
+    !!imagePickerTarget;
+  const openTool = (tool: StudioTool | null) => {
+    if (tool === 'furniture') store.setSelectedItemId(null);
+    setActiveTool(tool);
+  };
+  const changeFurniture = (id: FurnitureId, pose: FurniturePose) => {
+    store.setDecor(moveFurniture(store.decor, id, pose));
+  };
+  const focus = (shot: CameraShot) => {
+    store.setSelectedItemId(null);
+    setCurrentShot(shot);
+    canvasRef.current?.focus(shot);
+  };
+  const afterRoomChange = () => {
+    setRoomKey((key) => key + 1);
+    openTool(isCompactLayout ? null : 'decor');
+    focus('home');
+  };
+  const toggleQuality = () => {
+    const next = qualityTier === 'smooth' ? 'high' : 'smooth';
+    setQualityTier(next);
+    showToast(next === 'high' ? '已切换为精致光影' : '已切换为流畅省电');
+  };
+
+  useEffect(() => {
+    if (editingBlocked) return;
+    const keydown = (event: KeyboardEvent) => {
+      if (
+        event.defaultPrevented ||
+        event.isComposing ||
+        (event.target instanceof HTMLElement &&
+          event.target.closest('input,textarea,select,[contenteditable],dialog'))
+      )
+        return;
+      if (event.key === 'Escape') {
+        if (!store.selectedItemId) setActiveTool(null);
+        return;
+      }
+      if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
+      const key = event.key.toLowerCase();
+      if (key !== 'z' && key !== 'y') return;
+      event.preventDefault();
+      if (event.shiftKey || key === 'y') store.redo();
+      else store.undo();
+    };
+    window.addEventListener('keydown', keydown);
+    return () => window.removeEventListener('keydown', keydown);
+  }, [editingBlocked, store.selectedItemId, store.undo, store.redo]);
+
+  const viewControls = (
+    <nav className="studio-view" aria-label="视角设置">
+      <button
+        title="切换 360° 环绕"
+        aria-label="360° 环绕"
+        aria-pressed={store.allow360Orbit}
+        onClick={() => store.setAllow360Orbit((value) => !value)}
+      >
+        <Compass />
+        <span>{store.allow360Orbit ? '360° 环绕' : '等轴锁定'}</span>
+      </button>
+      <button title="复位视角" aria-label="复位视角" onClick={() => focus('home')}>
+        <RotateCcw />
+        <span>复位视角</span>
+      </button>
+      {isCompactLayout && (
+        <button
+          className="mobile-quality"
+          title="切换画质"
+          aria-label="切换画质"
+          aria-pressed={qualityTier === 'high'}
+          onClick={toggleQuality}
+        >
+          <Gauge />
+          <span>{qualityTier === 'high' ? '精致' : '流畅'}</span>
+        </button>
+      )}
+    </nav>
+  );
+  if (!store.isHydrated)
+    return (
+      <div className="studio-loading" role="status">
+        正在打开房间…
+      </div>
+    );
 
   return (
-    <div className="flex h-screen w-screen flex-col overflow-hidden bg-[#F8F8FA] text-[#18181B]">
+    <div
+      className="studio-shell"
+      data-style={store.roomStyle}
+      data-atmosphere={store.atmosphere}
+      data-open={Boolean(activeTool)}
+    >
+      <div aria-hidden="true" className="studio-sky">
+        <i />
+        <i />
+        <i />
+        <i />
+        <i />
+        <i />
+      </div>
       <TopNavBar
+        mobileView={isCompactLayout ? viewControls : undefined}
         atmosphere={store.atmosphere}
-        roomStyle={store.roomStyle}
-        outdoorScene={store.outdoorScene}
         qualityTier={qualityTier}
-        isCompact={isCompactLayout}
+        canUndo={store.canUndo}
+        canRedo={store.canRedo}
+        onUndo={store.undo}
+        onRedo={store.redo}
         onChangeAtmosphere={store.setAtmosphere}
-        onChangeRoomStyle={store.setRoomStyle}
-        onChangeOutdoorScene={store.setOutdoorScene}
-        onToggleQualityTier={() => {
-          setQualityTier((prev) => {
-            const next = prev === 'smooth' ? 'high' : 'smooth';
-            showToast(
-              next === 'high'
-                ? '已切换为精致光影档位'
-                : '已切换为流畅省电档位'
-            );
-            return next;
-          });
-        }}
+        onToggleQualityTier={toggleQuality}
         onOpenDesktopPreview={() => setDesktopPreviewOpen(true)}
-        onOpenBedding={() => setBeddingModalOpen(true)}
-        onOpenReset={() => setResetModalOpen(true)}
+        onOpenSlots={() => setSlotsOpen(true)}
         onOpenExport={() => setExportModalOpen(true)}
       />
 
@@ -240,333 +333,93 @@ export const App: React.FC = () => {
         </div>
       )}
 
-      <main className="relative flex min-h-0 flex-1 overflow-hidden">
-        {!isCompactLayout && (
-          <SidebarContainer
-            goodsBox={store.goodsBox}
-            onAddGoodsAsset={store.addGoodsAsset}
-            onPlaceGoods={(asset) => {
-              store.placeGoodsInRoom(asset);
-              triggerHaptic('light');
-              showToast(`已将「${asset.name}」摆入 3D 房间`);
-            }}
-            onDeleteGoodsAsset={store.deleteGoodsAsset}
-            onToast={showToast}
-          />
-        )}
-
-        <RoomCanvas3D
-          ref={canvasRef}
-          atmosphere={store.atmosphere}
-          roomStyle={store.roomStyle}
-          outdoorScene={store.outdoorScene}
-          allow360Orbit={store.allow360Orbit}
-          qualityTier={qualityTier}
+      <main className="studio-main">
+        <SidebarContainer
+          key={roomKey}
+          store={store}
+          active={activeTool}
           isCompact={isCompactLayout}
-          paused={isOverlayCoveringMainCanvas}
-          onToggle360Orbit={() => store.setAllow360Orbit((v) => !v)}
-          monitorWallpaper={store.monitorWallpaper}
-          bedding={store.bedding}
-          lightboxImages={store.lightboxImages}
-          placedItems={store.placedItems}
-          assetMap={store.assetMap}
-          selectedItemId={store.selectedItemId}
-          onSelectItem={store.setSelectedItemId}
-          onInspectItem={(it) => setInspectedAssetId(it.assetId)}
-          onUpdatePlacedItem={store.updatePlacedItem}
-          onScalePlacedItem={store.scalePlacedItem}
-          onRotatePlacedItem={store.rotatePlacedItem}
-          onCyclePlacedSurface={store.cyclePlacedSurface}
-          onToggleCushionTilt={store.toggleCushionTilt}
-          onToggleFlipX={store.toggleFlipX}
-          onDuplicatePlacedItem={store.duplicatePlacedItem}
-          onRemovePlacedItem={store.removePlacedItem}
-          onClickMonitor={() => setImagePickerTarget({ kind: 'monitor' })}
-          onClickBed={() => setBeddingModalOpen(true)}
-          onClickLightbox={(index) =>
-            setImagePickerTarget({ kind: 'lightbox', index })
-          }
-          onDropGoodsAsset={handleDropGoodsAsset}
+          onOpen={openTool}
+          furniture={furniture}
+          onSelect={setFurniture}
+          onChange={changeFurniture}
+          onBedding={() => setBeddingModalOpen(true)}
+          onReset={() => setResetModalOpen(true)}
+          onLocate={(id) => {
+            store.setSelectedItemId(id);
+            setCurrentShot(null);
+            canvasRef.current?.locate(id);
+          }}
+          onToast={showToast}
         />
-
+        <div className="studio-viewport">
+          <RoomCanvas3D
+            decor={store.decor}
+            editingFurniture={activeTool === 'furniture' && !editingBlocked ? furniture : null}
+            onFurnitureChange={changeFurniture}
+            onBeginEdit={store.beginEdit}
+            onEndEdit={store.endEdit}
+            ref={canvasRef}
+            atmosphere={store.atmosphere}
+            roomStyle={store.roomStyle}
+            outdoorScene={store.outdoorScene}
+            allow360Orbit={store.allow360Orbit}
+            qualityTier={qualityTier}
+            onCameraMove={() => setCurrentShot(null)}
+            onBlank={() => {
+              if (isCompactLayout && activeTool && !store.selectedItemId) openTool(null);
+            }}
+            paused={editingBlocked}
+            monitorWallpaper={store.monitorWallpaper}
+            bedding={store.bedding}
+            lightboxImages={store.lightboxImages}
+            placedItems={store.placedItems}
+            assetMap={store.assetMap}
+            selectedItemId={store.selectedItemId}
+            onSelectItem={store.setSelectedItemId}
+            onInspectItem={(it) => setInspectedAssetId(it.assetId)}
+            onUpdatePlacedItem={store.updatePlacedItem}
+            onScalePlacedItem={store.scalePlacedItem}
+            onRotatePlacedItem={store.rotatePlacedItem}
+            onCyclePlacedSurface={store.cyclePlacedSurface}
+            onToggleCushionTilt={store.toggleCushionTilt}
+            onToggleFlipX={store.toggleFlipX}
+            onDuplicatePlacedItem={store.duplicatePlacedItem}
+            onRemovePlacedItem={store.removePlacedItem}
+            onClickMonitor={() => setImagePickerTarget({ kind: 'monitor' })}
+            onClickBed={() => setBeddingModalOpen(true)}
+            onClickLightbox={(index) => setImagePickerTarget({ kind: 'lightbox', index })}
+            onDropGoodsAsset={handleDropGoodsAsset}
+          />
+          <nav className="studio-shots" aria-label="快捷机位">
+            {shots.map(([id, label, Icon]) => (
+              <button key={id} aria-pressed={currentShot === id} onClick={() => focus(id)}>
+                <Icon />
+                {label}
+              </button>
+            ))}
+          </nav>
+          {!isCompactLayout && viewControls}
+        </div>
         {toastMsg && (
-          <div
-            style={{ top: isCompactLayout ? '48px' : '16px' }}
-            className="pointer-events-none absolute left-1/2 z-40 flex max-w-[90vw] -translate-x-1/2 items-center rounded-xl bg-[#18181B]/90 px-3.5 py-2 text-xs font-medium text-white shadow-lg backdrop-blur-md sm:left-auto sm:right-5 sm:translate-x-0"
-          >
-            <span className="truncate">{toastMsg}</span>
+          <div className="studio-toast" role="status">
+            {/失败|无法|没有|不足|找不到/.test(toastMsg) ? <CircleAlert /> : <Check />}
+            {toastMsg}
           </div>
         )}
       </main>
 
-      {/* Mobile Bottom Dock */}
-      {isCompactLayout && (
-        <nav className="xhs-safe-bottom z-30 shrink-0 border-t border-[#ECECEF] bg-white/95 px-2.5 py-2 backdrop-blur-md">
-          <div className="grid grid-cols-4 gap-1.5">
-            <button
-              type="button"
-              onClick={() =>
-                setMobileSheet((s) => (s === 'workshop' ? null : 'workshop'))
-              }
-              className={`flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[11px] font-medium transition ${
-                mobileSheet === 'workshop'
-                  ? 'bg-[#18181B] text-white'
-                  : 'text-[#52525B] hover:bg-[#F1F2F6]'
-              }`}
-            >
-              <Wand2 className="h-4 w-4" />
-              <span>制作谷子</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setMobileSheet((s) => (s === 'box' ? null : 'box'))}
-              className={`relative flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[11px] font-medium transition ${
-                mobileSheet === 'box'
-                  ? 'bg-[#18181B] text-white'
-                  : 'text-[#52525B] hover:bg-[#F1F2F6]'
-              }`}
-            >
-              <div className="relative">
-                <Archive className="h-4 w-4" />
-                {store.goodsBox.length > 0 && (
-                  <span
-                    className={`absolute -right-2.5 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full px-1 text-[9px] font-medium tabular-nums ${
-                      mobileSheet === 'box'
-                        ? 'bg-white text-[#18181B]'
-                        : 'bg-[#18181B] text-white'
-                    }`}
-                  >
-                    {store.goodsBox.length}
-                  </span>
-                )}
-              </div>
-              <span>谷子盒</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() =>
-                setMobileSheet((s) => (s === 'decor' ? null : 'decor'))
-              }
-              className={`flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[11px] font-medium transition ${
-                mobileSheet === 'decor'
-                  ? 'bg-[#18181B] text-white'
-                  : 'text-[#52525B] hover:bg-[#F1F2F6]'
-              }`}
-            >
-              <SlidersHorizontal className="h-4 w-4" />
-              <span>装潢视角</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setMobileSheet(null);
-                setExportModalOpen(true);
-              }}
-              className="flex flex-col items-center justify-center gap-0.5 rounded-xl bg-[#18181B] py-1.5 text-[11px] font-medium text-white active:scale-[0.98]"
-            >
-              <Camera className="h-4 w-4" />
-              <span>晒图笔记</span>
-            </button>
-          </div>
-        </nav>
-      )}
-
-      {/* Mobile Bottom Sheet Drawer */}
-      {isCompactLayout && mobileSheet && (
-        <div
-          className="fixed inset-0 z-40 flex items-end bg-black/35 backdrop-blur-[2px]"
-          onClick={() => setMobileSheet(null)}
-        >
-          <div
-            className="xhs-safe-bottom flex h-[78vh] w-full flex-col overflow-hidden rounded-t-2xl border-t border-[#ECECEF] bg-[#F8F8FA] shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex shrink-0 items-center justify-between border-b border-[#ECECEF] bg-white px-4 py-3">
-              <div className="flex items-center gap-2">
-                {mobileSheet === 'workshop' && (
-                  <span className="text-sm font-semibold text-[#18181B]">
-                    制作谷子
-                  </span>
-                )}
-                {mobileSheet === 'box' && (
-                  <span className="text-sm font-semibold text-[#18181B]">
-                    我的谷子盒
-                    {store.goodsBox.length > 0 ? ` (${store.goodsBox.length})` : ''}
-                  </span>
-                )}
-                {mobileSheet === 'decor' && (
-                  <span className="text-sm font-semibold text-[#18181B]">
-                    装潢与视角
-                  </span>
-                )}
-              </div>
-              <button
-                type="button"
-                onClick={() => setMobileSheet(null)}
-                className="flex h-7 w-7 items-center justify-center rounded-lg text-[#71717A] hover:bg-[#F1F2F6] hover:text-[#18181B]"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            {mobileSheet === 'workshop' ? (
-              <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-                <GoodsWorkshop
-                  onSaveToBox={(asset) => {
-                    const saved = store.addGoodsAsset(asset);
-                    triggerHaptic('light');
-                    showToast(`「${saved.name}」已存入谷子盒`);
-                  }}
-                  onCreateAndPlace={(asset) => {
-                    const saved = store.addGoodsAsset(asset);
-                    store.placeGoodsInRoom(saved);
-                    triggerHaptic('medium');
-                    setMobileSheet(null);
-                    showToast(`「${saved.name}」已摆入房间`);
-                  }}
-                />
-              </div>
-            ) : (
-              <div className="pastel-scroll min-h-0 flex-1 overflow-y-auto px-3.5 py-3">
-                {mobileSheet === 'box' && (
-                  <GoodsBox
-                    items={store.goodsBox}
-                    onPlace={(asset) => {
-                      store.placeGoodsInRoom(asset);
-                      triggerHaptic('light');
-                      setMobileSheet(null);
-                      showToast(`已将「${asset.name}」摆入 3D 房间`);
-                    }}
-                    onDelete={(id) => {
-                      store.deleteGoodsAsset(id);
-                      showToast('已从谷子盒移除');
-                    }}
-                    onSwitchToWorkshop={() => setMobileSheet('workshop')}
-                  />
-                )}
-
-                {mobileSheet === 'decor' && (
-                  <div className="space-y-4 pb-3">
-                    <div>
-                      <div className="mb-2 flex items-center gap-1.5 text-xs font-medium text-[#71717A]">
-                        <Palette className="h-3.5 w-3.5" />
-                        <span>房间风格</span>
-                      </div>
-                      <div className="grid grid-cols-3 gap-1.5">
-                        {STYLE_LIST.map((st) => {
-                          const active = store.roomStyle === st.id;
-                          return (
-                            <button
-                              key={st.id}
-                              type="button"
-                              onClick={() => store.setRoomStyle(st.id)}
-                              className={`rounded-lg px-2.5 py-2 text-xs font-medium transition ${
-                                active
-                                  ? 'bg-[#18181B] text-white'
-                                  : 'bg-[#F1F2F6] text-[#52525B] hover:text-[#18181B]'
-                              }`}
-                            >
-                              {st.name}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                    <div>
-                      <div className="mb-2 flex items-center gap-1.5 text-xs font-medium text-[#71717A]">
-                        <Mountain className="h-3.5 w-3.5" />
-                        <span>窗外景色</span>
-                      </div>
-                      <div className="grid grid-cols-3 gap-1.5">
-                        {SCENE_LIST.map((sc) => {
-                          const active = store.outdoorScene === sc.id;
-                          return (
-                            <button
-                              key={sc.id}
-                              type="button"
-                              onClick={() => store.setOutdoorScene(sc.id)}
-                              className={`rounded-lg px-2.5 py-2 text-xs font-medium transition ${
-                                active
-                                  ? 'bg-[#18181B] text-white'
-                                  : 'bg-[#F1F2F6] text-[#52525B] hover:text-[#18181B]'
-                              }`}
-                            >
-                              {sc.name}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-2">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setMobileSheet(null);
-                          setBeddingModalOpen(true);
-                        }}
-                        className="flex items-center justify-center gap-1.5 rounded-lg border border-[#ECECEF] bg-white py-2.5 text-xs font-medium text-[#18181B]"
-                      >
-                        <BedDouble className="h-4 w-4" />
-                        <span>床品定制</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => store.setAllow360Orbit((v) => !v)}
-                        className={`flex items-center justify-center gap-1.5 rounded-lg py-2.5 text-xs font-medium ${
-                          store.allow360Orbit
-                            ? 'bg-[#18181B] text-white'
-                            : 'border border-[#ECECEF] bg-white text-[#18181B]'
-                        }`}
-                      >
-                        <Compass className="h-4 w-4" />
-                        <span>
-                          {store.allow360Orbit ? '360° 环绕' : '等轴锁定'}
-                        </span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          canvasRef.current?.resetCamera();
-                          setMobileSheet(null);
-                        }}
-                        className="flex items-center justify-center gap-1.5 rounded-lg border border-[#ECECEF] bg-white py-2.5 text-xs font-medium text-[#18181B]"
-                      >
-                        <RotateCcw className="h-4 w-4" />
-                        <span>复位视角</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setMobileSheet(null);
-                          setResetModalOpen(true);
-                        }}
-                        className="flex items-center justify-center gap-1.5 rounded-lg border border-[#ECECEF] bg-white py-2.5 text-xs font-medium text-[#DC2626] hover:bg-[#FEF2F2]"
-                      >
-                        <RotateCcw className="h-4 w-4" />
-                        <span>清空重置</span>
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-        </div>
+      {slotsOpen && (
+        <RoomSlots
+          store={store}
+          onClose={() => setSlotsOpen(false)}
+          onToast={showToast}
+          onLoaded={afterRoomChange}
+        />
       )}
 
       {/* 3D Close-Up Playable Inspector Overlay */}
-      <GoodsInspectorModal
-        asset={inspectedAsset}
-        onClose={() => setInspectedAssetId(null)}
-      />
+      <GoodsInspectorModal asset={inspectedAsset} onClose={() => setInspectedAssetId(null)} />
 
       {/* Fullscreen Playable Preview Mode */}
       {desktopPreviewOpen && (
@@ -578,11 +431,7 @@ export const App: React.FC = () => {
 
       <MonitorWallpaperModal
         isOpen={imagePickerTarget !== null}
-        title={
-          imagePickerTarget?.kind === 'lightbox'
-            ? '更换痛柜发光灯箱插画'
-            : '更换电脑显示器壁纸'
-        }
+        title={imagePickerTarget?.kind === 'lightbox' ? '更换痛柜发光灯箱插画' : '更换电脑显示器壁纸'}
         previewAspect={imagePickerTarget?.kind === 'lightbox' ? 'square' : 'video'}
         onSelectWallpaper={(url) => {
           if (imagePickerTarget?.kind === 'lightbox') {
@@ -619,16 +468,19 @@ export const App: React.FC = () => {
 
       <ConfirmResetModal
         isOpen={resetModalOpen}
-        onRestoreDemoRoom={async () => {
-          await store.restoreAnimeDemoRoom();
-          showToast('已恢复精选日漫痛房装潢');
+        onRestoreDemoRoom={async (harbor) => {
+          await store.restoreAnimeDemoRoom(harbor);
+          afterRoomChange();
+          showToast(harbor ? '已换上月湾猫舍收藏' : '已恢复日漫混搭陈列');
         }}
         onResetRoomOnly={async () => {
           await store.resetRoomOnly();
+          afterRoomChange();
           showToast('已重置 3D 房间摆放与风格设置');
         }}
         onResetAll={async () => {
-          await store.resetAll();
+          if (!(await store.resetAll())) throw new Error('清空失败');
+          afterRoomChange();
           showToast('已清空全部房间与谷子盒数据');
         }}
         onClose={() => setResetModalOpen(false)}

@@ -1,7 +1,8 @@
+import { TextureCache } from './textureCache';
 import * as THREE from 'three';
 import { BeddingPatternPreset, BeddingPrintMode } from '../types/room';
 
-const beddingMapCache = new Map<string, THREE.CanvasTexture>();
+const beddingMapCache = new TextureCache<THREE.CanvasTexture>(10,t=>t.dispose());
 
 function hexToRgb(hex: string): [number, number, number] {
   const clean = hex.replace('#', '');
@@ -76,7 +77,7 @@ export function getCustomBeddingTexture(
   printScale: number,
   onReady?: () => void
 ): THREE.CanvasTexture {
-  const imgKey = imageUrl ? `${imageUrl.length}:${imageUrl.slice(0, 40)}` : 'none';
+  const imgKey = imageUrl || 'none';
   const key = `bed-custom:${color}:${presetPattern}:${imgKey}:${printMode}:${printScale.toFixed(2)}`;
   const cached = beddingMapCache.get(key);
   if (cached) return cached;

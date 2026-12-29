@@ -1,5 +1,14 @@
 import { GoodsAsset, RoomPersistedState } from '../types/room';
-import { resolveQuicksandRecipes } from '../constants/roomConfig';
+import { buildDefaultAnimeRoom } from '../constants/defaultAnimeRoom';
+import {
+  Archive,
+  ReadResult,
+  WriteResult,
+  legacyArchive,
+  validateArchive,
+  readFailure,
+  serial,
+} from './archive';
 import {
   getBuildVersion,
   getClientVersion,
@@ -11,27 +20,6 @@ const STORAGE_MIN_CLIENT_VERSION = 9460; // 客户端 9.46.0
 const GOODS_INDEX_KEY = 'itaroom_goods_index_v1';
 const GOODS_ITEM_PREFIX = 'itaroom_goods_item_';
 const ROOM_STATE_KEY = 'itaroom_room_state_v1';
-const MAX_KEY_CHARS = 900_000; // 单 key 上限 1MB，留足安全余量
-
-export type StorageLoadStatus =
-  | 'ok'
-  | 'empty'
-  | 'unavailable'
-  | 'version_too_low'
-  | 'error';
-
-export interface StorageReadResult<T> {
-  status: StorageLoadStatus;
-  data?: T;
-  message?: string;
-}
-
-export interface StorageWriteResult {
-  ok: boolean;
-  status: 'ok' | 'unavailable' | 'version_too_low' | 'quota_exceeded' | 'error';
-  message?: string;
-}
-
 async function resolveStorageMiniTool(): Promise<
   | { ready: true; miniTool: XhsMiniToolApi }
   | { ready: false; status: 'unavailable' | 'version_too_low'; message: string }
@@ -72,221 +60,6 @@ async function resolveStorageMiniTool(): Promise<
   return { ready: true, miniTool };
 }
 
-async function readJsonKey<T>(
-  miniTool: XhsMiniToolApi,
-  key: string
-): Promise<StorageReadResult<T>> {
-  try {
-    const res = await miniTool.getStorage!({ key });
-    const raw = res ? res.data : null;
-    if (raw === null || raw === undefined || raw === '') {
-      return { status: 'empty' };
-    }
-    const parsed = JSON.parse(raw) as T;
-    return { status: 'ok', data: parsed };
-  } catch (err) {
-    console.warn(`Storage read/parse failed for key "${key}":`, err);
-    return {
-      status: 'error',
-      message: '读取历史存档失败，已保留当前画面状态，不会覆盖原存档',
-    };
-  }
-}
-
-async function writeJsonKey(
-  miniTool: XhsMiniToolApi,
-  key: string,
-  value: unknown
-): Promise<StorageWriteResult> {
-  let serialized: string;
-  try {
-    serialized = JSON.stringify(value);
-  } catch {
-    return { ok: false, status: 'error', message: '存档数据序列化失败' };
-  }
-
-  if (serialized.length > MAX_KEY_CHARS) {
-    return {
-      ok: false,
-      status: 'quota_exceeded',
-      message: '单件谷子或图片数据过大（接近 1MB 上限），请尝试使用更小尺寸的图片',
-    };
-  }
-
-  try {
-    const res = await miniTool.setStorage!({ key, data: serialized });
-    if (res && res.errMsg && res.errMsg !== 'setStorage:ok') {
-      return { ok: false, status: 'error', message: '容器未确认保存成功，请稍后重试' };
-    }
-    return { ok: true, status: 'ok' };
-  } catch (err) {
-    console.warn(`Storage write failed for key "${key}":`, err);
-    return {
-      ok: false,
-      status: 'error',
-      message: '保存失败，当前修改暂保留在内存中（请检查空间配额）',
-    };
-  }
-}
-
-export async function loadGoodsBoxSafe(): Promise<StorageReadResult<GoodsAsset[]>> {
-  const resolved = await resolveStorageMiniTool();
-  if (!resolved.ready) {
-    return { status: resolved.status, message: resolved.message };
-  }
-
-  const indexRes = await readJsonKey<string[]>(resolved.miniTool, GOODS_INDEX_KEY);
-  if (indexRes.status === 'empty') {
-    return { status: 'empty', data: [] };
-  }
-  if (indexRes.status === 'error' || !Array.isArray(indexRes.data)) {
-    return {
-      status: 'error',
-      message: indexRes.message || '谷子盒索引读取失败，已保留现有状态',
-    };
-  }
-
-  const assets: GoodsAsset[] = [];
-  for (const id of indexRes.data) {
-    if (typeof id !== 'string' || !id) continue;
-    const itemRes = await readJsonKey<GoodsAsset>(
-      resolved.miniTool,
-      `${GOODS_ITEM_PREFIX}${id}`
-    );
-    if (itemRes.status === 'error') {
-      return {
-        status: 'error',
-        message: '部分谷子读取失败，为避免覆盖存档已暂停自动写入',
-      };
-    }
-    if (itemRes.status === 'ok' && itemRes.data) {
-      const item = itemRes.data;
-      assets.push(
-        item.type === 'quicksand' &&
-          (!item.quicksandRecipes || item.quicksandRecipes.length === 0)
-          ? { ...item, quicksandRecipes: resolveQuicksandRecipes(item) }
-          : item
-      );
-    }
-  }
-
-  return { status: assets.length > 0 ? 'ok' : 'empty', data: assets };
-}
-
-export async function saveGoodsBoxSafe(items: GoodsAsset[]): Promise<StorageWriteResult> {
-  const resolved = await resolveStorageMiniTool();
-  if (!resolved.ready) {
-    return { ok: false, status: resolved.status, message: resolved.message };
-  }
-
-  const prevIdxRes = await readJsonKey<string[]>(resolved.miniTool, GOODS_INDEX_KEY);
-  const prevIds = new Set(
-    prevIdxRes.status === 'ok' && Array.isArray(prevIdxRes.data) ? prevIdxRes.data : []
-  );
-  const nextIds = items.map((it) => it.id);
-  const nextIdSet = new Set(nextIds);
-
-  for (const item of items) {
-    const res = await writeJsonKey(
-      resolved.miniTool,
-      `${GOODS_ITEM_PREFIX}${item.id}`,
-      item
-    );
-    if (!res.ok) {
-      return res;
-    }
-  }
-
-  const idxWrite = await writeJsonKey(resolved.miniTool, GOODS_INDEX_KEY, nextIds);
-  if (!idxWrite.ok) return idxWrite;
-
-  // Clean up deleted goods keys only after new index is confirmed saved
-  for (const oldId of prevIds) {
-    if (!nextIdSet.has(oldId)) {
-      try {
-        await resolved.miniTool.removeStorage!({ key: `${GOODS_ITEM_PREFIX}${oldId}` });
-      } catch {
-        // Non-fatal orphan key
-      }
-    }
-  }
-
-  return { ok: true, status: 'ok' };
-}
-
-export async function loadRoomStateSafe(): Promise<
-  StorageReadResult<Partial<RoomPersistedState>>
-> {
-  const resolved = await resolveStorageMiniTool();
-  if (!resolved.ready) {
-    return { status: resolved.status, message: resolved.message };
-  }
-  return readJsonKey<Partial<RoomPersistedState>>(resolved.miniTool, ROOM_STATE_KEY);
-}
-
-export async function saveRoomStateSafe(
-  state: RoomPersistedState
-): Promise<StorageWriteResult> {
-  const resolved = await resolveStorageMiniTool();
-  if (!resolved.ready) {
-    return { ok: false, status: resolved.status, message: resolved.message };
-  }
-
-  let candidate: RoomPersistedState = state;
-  if (JSON.stringify(candidate).length > MAX_KEY_CHARS) {
-    // Strip oversized custom base64 images only as a last resort to keep room layout saveable
-    candidate = {
-      ...state,
-      bedding: {
-        ...state.bedding,
-        duvetImageUrl:
-          state.bedding.duvetImageUrl && state.bedding.duvetImageUrl.length > 260_000
-            ? undefined
-            : state.bedding.duvetImageUrl,
-        pillowImageUrl:
-          state.bedding.pillowImageUrl && state.bedding.pillowImageUrl.length > 260_000
-            ? undefined
-            : state.bedding.pillowImageUrl,
-      },
-    };
-  }
-
-  return writeJsonKey(resolved.miniTool, ROOM_STATE_KEY, candidate);
-}
-
-export async function clearRoomOnlySafe(): Promise<StorageWriteResult> {
-  const resolved = await resolveStorageMiniTool();
-  if (!resolved.ready) {
-    return { ok: false, status: resolved.status, message: resolved.message };
-  }
-  try {
-    await resolved.miniTool.removeStorage!({ key: ROOM_STATE_KEY });
-    return { ok: true, status: 'ok' };
-  } catch {
-    return { ok: false, status: 'error', message: '清空房间存档失败' };
-  }
-}
-
-export async function clearAllStorageSafe(): Promise<StorageWriteResult> {
-  const resolved = await resolveStorageMiniTool();
-  if (!resolved.ready) {
-    return { ok: false, status: resolved.status, message: resolved.message };
-  }
-  try {
-    const idxRes = await readJsonKey<string[]>(resolved.miniTool, GOODS_INDEX_KEY);
-    if (idxRes.status === 'ok' && Array.isArray(idxRes.data)) {
-      for (const id of idxRes.data) {
-        await resolved.miniTool.removeStorage!({ key: `${GOODS_ITEM_PREFIX}${id}` });
-      }
-    }
-    await resolved.miniTool.removeStorage!({ key: GOODS_INDEX_KEY });
-    await resolved.miniTool.removeStorage!({ key: ROOM_STATE_KEY });
-    return { ok: true, status: 'ok' };
-  } catch {
-    return { ok: false, status: 'error', message: '清空全部存档失败' };
-  }
-}
-
 export async function getStorageQuotaInfo(): Promise<{
   usedBytes: number;
   limitBytes: number;
@@ -301,4 +74,219 @@ export async function getStorageQuotaInfo(): Promise<{
   } catch {
     return null;
   }
+}
+
+// The root is the only mutable key. New chunks are staged before switching it.
+// All four snapshots share identical images, including multi-part GLB data.
+const ROOT = 'itaroom_archive_v1';
+const BACKUP = ROOT + '_backup';
+const PART = 'itaroom_part_';
+interface Manifest {
+  meta: string[];
+  media: string[][];
+}
+let committed = new Map<string, string>(); // chunk text -> immutable key
+let legacyKeys: string[] = [];
+
+async function read(api: XhsMiniToolApi, key: string) {
+  const result = await api.getStorage!({ key });
+  if (!result || (result.errMsg && result.errMsg !== 'getStorage:ok')) throw Error('read');
+  return result.data || null;
+}
+
+async function write(api: XhsMiniToolApi, key: string, data: string) {
+  const result = await api.setStorage!({ key, data });
+  if (!result || (result.errMsg && result.errMsg !== 'setStorage:ok')) throw Error('write');
+}
+
+async function discard(api: XhsMiniToolApi, keys: string[]) {
+  for (const key of keys) {
+    try {
+      await api.removeStorage!({ key });
+    } catch {
+      /* orphan, never referenced */
+    }
+  }
+}
+
+async function loadLegacy(api: XhsMiniToolApi): Promise<ReadResult> {
+  const index = await read(api, GOODS_INDEX_KEY);
+  const ids = index ? JSON.parse(index) : [];
+  if (!Array.isArray(ids) || ids.some((id) => typeof id !== 'string' || !id)) return readFailure;
+  const goods: GoodsAsset[] = [];
+  const keys = ids.map((id) => GOODS_ITEM_PREFIX + id);
+  for (const key of keys) {
+    const asset = await read(api, key);
+    if (!asset) return readFailure;
+    goods.push(JSON.parse(asset));
+  }
+  const room = await read(api, ROOM_STATE_KEY);
+  legacyKeys = [...keys, GOODS_INDEX_KEY, ROOM_STATE_KEY];
+  return legacyArchive(goods, room ? (JSON.parse(room) as RoomPersistedState) : undefined);
+}
+
+export function loadArchiveSafe(): Promise<ReadResult> {
+  return serial(async () => {
+    try {
+      const resolved = await resolveStorageMiniTool();
+      if (!resolved.ready) return resolved;
+      const api = resolved.miniTool;
+      let root = await read(api, ROOT);
+      if (!root || !root.endsWith('}')) {
+        const fallback = await read(api, BACKUP);
+        if (fallback) root = fallback;
+      }
+      committed = new Map();
+      legacyKeys = [];
+      if (!root) return await loadLegacy(api);
+      const manifest: Manifest = JSON.parse(root);
+      const cache = new Map<string, string>();
+      async function join(keys: string[]) {
+        const parts: string[] = [];
+        for (const key of keys) {
+          if (!key.startsWith(PART)) throw Error('invalid key');
+          const part = cache.get(key) ?? (await read(api, key));
+          if (part === null) throw Error('missing chunk');
+          cache.set(key, part);
+          parts.push(part);
+        }
+        return parts.join('');
+      }
+      const meta = await join(manifest.meta);
+      const media: string[] = [];
+      for (const keys of manifest.media) media.push(await join(keys));
+      const data: Archive = JSON.parse(meta, (_, value) => {
+        if (value?.$media === undefined) return value;
+        const text = media[value.$media];
+        if (text === undefined) throw Error('missing media');
+        return text;
+      });
+      const examples = new Map<string, GoodsAsset>();
+      for (const snapshot of [data.current, ...data.slots]) {
+        if (!snapshot) continue;
+        for (const asset of snapshot.goodsBox) {
+          if (!asset.id.startsWith('demo-') || asset.imageDataUrl !== undefined) continue;
+          if (!examples.has(asset.id)) {
+            const demo = await buildDefaultAnimeRoom(asset.id.startsWith('demo-harbor-'));
+            for (const item of demo.goodsBox) examples.set(item.id, item);
+          }
+          const original = examples.get(asset.id);
+          if (!original) return readFailure;
+          Object.assign(asset, original, { createdAt: asset.createdAt });
+        }
+      }
+      for (const [key, text] of cache) committed.set(text, key);
+      return validateArchive(data);
+    } catch {
+      return readFailure;
+    }
+  });
+}
+
+function pack(data: Archive) {
+  const next = new Map<string, string>();
+  const staged = new Map<string, string>();
+  const generation = Date.now().toString(36) + Math.random().toString(36).slice(2);
+  function split(value: string) {
+    const keys: string[] = [];
+    // ASCII data URLs use larger chunks. Avoid splitting UTF-16 surrogate pairs.
+    const size = /^[\x20-\x7e]+$/.test(value) ? 760000 : 210000;
+    for (let i = 0; i < value.length;) {
+      let end = i + size;
+      if (/[\ud800-\udbff]/.test(value.charAt(end - 1))) end--;
+      const part = value.slice(i, end);
+      i = end;
+      let key = next.get(part) ?? committed.get(part);
+      if (!key) {
+        key = PART + generation + '_' + staged.size;
+        staged.set(key, part);
+      }
+      keys.push(key);
+      next.set(part, key);
+    }
+    return keys;
+  }
+  const manifest: Manifest = { meta: [], media: [] };
+  const refs = new Map<string, number>();
+  const meta = JSON.stringify(data, (_, value) => {
+    // Only bundled, immutable examples use references. User assets are always complete.
+    if (value?.id?.startsWith('demo-') && value.imageDataUrl !== undefined) {
+      return { id: value.id, createdAt: value.createdAt };
+    }
+    if (typeof value !== 'string' || value.length < 2048) return value;
+    let id = refs.get(value);
+    if (id === undefined) {
+      id = manifest.media.length;
+      manifest.media.push(split(value));
+      refs.set(value, id);
+    }
+    return { $media: id };
+  });
+  manifest.meta = split(meta);
+  return { next, staged, root: JSON.stringify(manifest) };
+}
+
+export function saveArchiveSafe(data: Archive): Promise<WriteResult> {
+  return serial(async () => {
+    const failure: WriteResult = { ok: false, message: '完整存档写入失败，请检查剩余空间后重试' };
+    try {
+      const resolved = await resolveStorageMiniTool();
+      if (!resolved.ready) return { ok: false, message: resolved.message };
+      const api = resolved.miniTool;
+      const { next, staged, root } = pack(data);
+      const created: string[] = [];
+      try {
+        for (const [key, part] of staged) {
+          created.push(key);
+          await write(api, key, part);
+          if ((await read(api, key)) !== part) throw Error('incomplete chunk');
+        }
+      } catch {
+        await discard(api, created);
+        return failure;
+      }
+      // A bridge may signal success after a truncated write. Keep the old
+      // index and its chunks reachable until the new index reads back intact.
+      const previous = await read(api, ROOT);
+      const backup = previous?.endsWith('}') ? previous : await read(api, BACKUP);
+      if (backup && backup === previous) {
+        try {
+          await write(api, BACKUP, backup);
+          if ((await read(api, BACKUP)) !== backup) throw Error('incomplete backup');
+        } catch {
+          await discard(api, [...created, BACKUP]);
+          return failure;
+        }
+      }
+      try {
+        await write(api, ROOT, root);
+      } catch {
+        /* Resolve ambiguous status by reading. */
+      }
+      const written = await read(api, ROOT);
+      if (written !== root) {
+        if (written !== backup) {
+          if (backup) {
+            try {
+              await write(api, ROOT, backup);
+            } catch {
+              /* Recovery index remains available. */
+            }
+          } else await discard(api, [ROOT]);
+        }
+        if ((await read(api, ROOT)) === backup) await discard(api, [BACKUP]);
+        await discard(api, created);
+        return failure;
+      }
+      await discard(api, [BACKUP]);
+      const unused = [...legacyKeys];
+      for (const [part, key] of committed) if (!next.has(part)) unused.push(key);
+      committed = next;
+      legacyKeys = [];
+      await discard(api, unused);
+      return { ok: true };
+    } catch {
+      return failure;
+    }
+  });
 }

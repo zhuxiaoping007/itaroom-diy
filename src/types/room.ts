@@ -120,7 +120,30 @@ export interface GoodsAsset {
   createdAt: number;
 }
 
+export type CameraShot = 'home' | 'desk' | 'cabinet' | 'bed';
+export type FurnitureId = 'desk' | 'chair' | 'cabinet' | 'bed' | 'coffee' | 'rug' | 'plant';
+export interface FurniturePose {
+  x: number;
+  z: number;
+  angle: number;
+}
+export interface Decor {
+  furniture?: Partial<Record<FurnitureId, FurniturePose>>;
+  variants?: Partial<Record<FurnitureId, RoomStyleId>>;
+  wall?: string;
+  floor?: string;
+  curtain?: string;
+  rug?: string;
+  wallPattern?: 'plaster' | 'panel' | 'concrete' | 'cyber';
+  curtainStyle?: 'drape' | 'blind' | 'none';
+  floorPattern?: 'planks' | 'tile' | 'herringbone';
+  rugPattern?: 'woven' | 'stripe' | 'flower';
+}
+
 export interface PlacedGoodsItem {
+  /** Positions stay in the original layout frame, even as a unit moves. */
+  anchor?: FurnitureId;
+  shelf?: string;
   id: string;
   assetId: string;
   position: [number, number, number];
@@ -132,6 +155,7 @@ export interface PlacedGoodsItem {
 }
 
 export interface RoomPersistedState {
+  decor?: Decor;
   placedItems: PlacedGoodsItem[];
   atmosphere: AtmosphereMode;
   roomStyle: RoomStyleId;

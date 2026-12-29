@@ -1,3 +1,4 @@
+import { TextureCache } from './textureCache';
 import * as THREE from 'three';
 import { AtmosphereMode, OutdoorSceneId } from '../types/room';
 import { WallSurfaceKind } from '../constants/roomStyles';
@@ -8,8 +9,8 @@ export interface PbrTextureSet {
   roughnessMap: THREE.CanvasTexture;
 }
 
-const textureCache = new Map<string, THREE.Texture>();
-const pbrCache = new Map<string, PbrTextureSet>();
+const textureCache = new TextureCache<THREE.Texture>(96,t=>t.dispose());
+const pbrCache = new TextureCache<PbrTextureSet>(24,t=>{t.map.dispose();t.bumpMap.dispose();t.roughnessMap.dispose()});
 
 function makeCanvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
   const c = document.createElement('canvas');
@@ -466,8 +467,8 @@ export function getSceneryBackdropTexture(
   if (atmosphere === 'afternoon') {
     if (sceneId === 'city') {
       // Soft slightly overexposed bright Japanese apartment window daylight like reference photo
-      sky.addColorStop(0, '#DCEAF5');
-      sky.addColorStop(0.55, '#F2F7FB');
+      sky.addColorStop(0, '#6db7e9');
+      sky.addColorStop(0.55, '#cce7f5');
       sky.addColorStop(1, '#FFFFFF');
     } else if (sceneId === 'snow') {
       sky.addColorStop(0, '#74BEFF');
@@ -544,7 +545,7 @@ export function getSceneryBackdropTexture(
     for (let i = 0; i < 16; i++) {
       const bx = i * 65;
       const bw = 54 + (i % 3) * 10;
-      const bh = 180 + ((i * 73) % 210);
+      const bh = 181 + ((i * 73) % 154);
       const by = H - bh;
       ctx.fillRect(bx, by, bw, bh);
       if (atmosphere === 'night') {
@@ -653,7 +654,7 @@ export function loadCoverDataUrlTexture(
   onReady?: (tex: THREE.CanvasTexture) => void
 ): THREE.CanvasTexture {
   const safeAspect = Math.max(0.25, Math.min(4, targetAspect));
-  const key = `cover:${safeAspect.toFixed(3)}:${dataUrl.length}:${dataUrl.slice(0, 64)}:${dataUrl.slice(-32)}`;
+  const key = `cover:${safeAspect.toFixed(3)}:${dataUrl}`;
   const cached = textureCache.get(key) as THREE.CanvasTexture | undefined;
   if (cached) {
     return cached;

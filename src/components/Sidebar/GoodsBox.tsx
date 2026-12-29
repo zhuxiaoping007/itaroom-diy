@@ -1,145 +1,157 @@
-import React, { useMemo, useState } from 'react';
-import { PackageOpen, Plus, Trash2 } from 'lucide-react';
-import { GoodsAsset, GoodsType } from '../../types/room';
+import { useState } from 'react';
+import { Check, PackageOpen, Plus, Trash2 } from 'lucide-react';
+import type { GoodsAsset, GoodsType } from '../../types/room';
 import { GOODS_TYPE_META } from '../../constants/roomConfig';
+import { Confirm } from '../Studio/Dialog';
 
 interface GoodsBoxProps {
   items: GoodsAsset[];
   onPlace: (asset: GoodsAsset) => void;
+  onPlaceBatch: (assets: GoodsAsset[]) => number;
   onDelete: (id: string) => void;
   onSwitchToWorkshop: () => void;
 }
 
-export const GoodsBox: React.FC<GoodsBoxProps> = ({
+const categories = [
+  'all',
+  'badge',
+  'stand',
+  'quicksand',
+  'card',
+  'poster',
+  'keychain',
+  'cushion',
+  'figure',
+] as const;
+
+export function GoodsBox({
   items,
   onPlace,
+  onPlaceBatch,
   onDelete,
   onSwitchToWorkshop,
-}) => {
+}: GoodsBoxProps) {
   const [filter, setFilter] = useState<'all' | GoodsType>('all');
-
-  const filtered = useMemo(() => {
-    if (filter === 'all') return items;
-    return items.filter((it) => it.type === filter);
-  }, [items, filter]);
+  const [selection, setSelection] = useState<string[] | null>(null);
+  const [removing, setRemoving] = useState<GoodsAsset | null>(null);
+  const filtered = items.filter((item) => filter === 'all' || item.type === filter);
+  const selected = items.filter(({ id }) => selection?.includes(id));
+  const all = filtered.every(({ id }) => selection?.includes(id));
 
   return (
-    <div className="flex flex-col gap-3">
-      {/* Category Filter Pills */}
-      <div className="flex flex-wrap gap-1">
-        <button
-          type="button"
-          onClick={() => setFilter('all')}
-          className={`rounded-md px-2.5 py-1 text-[11px] font-medium transition ${
-            filter === 'all'
-              ? 'bg-[#18181B] text-white'
-              : 'bg-[#F1F2F6] text-[#52525B] hover:bg-[#E4E4E7] hover:text-[#18181B]'
-          }`}
-        >
-          全部{items.length > 0 ? ` ${items.length}` : ''}
-        </button>
-        {(
-          [
-            'badge',
-            'stand',
-            'quicksand',
-            'card',
-            'poster',
-            'keychain',
-            'cushion',
-            'figure',
-          ] as const
-        ).map((t) => (
-          <button
-            key={t}
-            type="button"
-            onClick={() => setFilter(t)}
-            className={`rounded-md px-2 py-1 text-[11px] font-medium transition ${
-              filter === t
-                ? 'bg-[#18181B] text-white'
-                : 'bg-[#F1F2F6] text-[#52525B] hover:bg-[#E4E4E7] hover:text-[#18181B]'
-            }`}
-          >
-            {GOODS_TYPE_META[t].shortLabel}
-          </button>
-        ))}
-      </div>
-
-      {filtered.length === 0 ? (
-        <div className="mt-4 flex flex-col items-center rounded-xl border border-[#ECECEF] bg-white px-4 py-10 text-center">
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#F1F2F6] text-[#71717A]">
-            <PackageOpen className="h-5 w-5" />
+    <>
+      <div className="studio-sticky">
+        <div className="studio-heading">
+          <h3>谷子盒 · {items.length}</h3>
+          <div className="flex">
+            {selection && filtered.length > 0 && (
+              <button
+                onClick={() =>
+                  setSelection(
+                    all
+                      ? selection.filter((id) => !filtered.some((item) => item.id === id))
+                      : Array.from(new Set([...selection, ...filtered.map((item) => item.id)]))
+                  )
+                }
+              >
+                {all ? '取消全选' : '全选本类'}
+              </button>
+            )}
+            <button disabled={!items.length} onClick={() => setSelection(selection ? null : [])}>
+              {selection ? '取消' : '批量摆入'}
+            </button>
           </div>
-          <p className="mt-3 text-xs font-medium text-[#18181B]">
-            {items.length === 0 ? '暂无保存的谷子' : '当前分类暂无内容'}
-          </p>
-          <p className="mt-1 text-[11px] text-[#8E8E93]">
-            在制谷工坊完成制作后可存入此处
-          </p>
+        </div>
+        <div className="studio-filters">
+          {categories.map((type) => (
+            <button key={type} onClick={() => setFilter(type)} aria-pressed={filter === type}>
+              {type === 'all' ? '全部' : GOODS_TYPE_META[type].shortLabel}
+            </button>
+          ))}
+        </div>
+        {selection ? (
           <button
-            type="button"
-            onClick={onSwitchToWorkshop}
-            className="mt-4 rounded-lg bg-[#18181B] px-4 py-2 text-xs font-medium text-white transition hover:bg-[#27272A]"
+            className="studio-primary mt-2 w-full"
+            disabled={!selected.length}
+            onClick={() => {
+              if (onPlaceBatch(selected)) setSelection(null);
+            }}
           >
+            摆入已选 {selected.length} 件
+          </button>
+        ) : (
+          <small>点按摆入，也可拖到房间里的指定位置。</small>
+        )}
+      </div>
+      {filtered.length === 0 ? (
+        <div className="studio-empty">
+          <PackageOpen />
+          <p>{items.length === 0 ? '还没有保存的谷子' : '这个分类下还没有谷子'}</p>
+          <button className="studio-primary" onClick={onSwitchToWorkshop}>
             前往制作
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-2 gap-2 pb-4">
+        <div className="studio-assets">
           {filtered.map((asset) => {
-            const meta = GOODS_TYPE_META[asset.type];
+            const active = selection?.includes(asset.id);
             return (
-              <div
-                key={asset.id}
-                draggable
-                onDragStart={(e) => {
-                  e.dataTransfer.setData('application/x-itaroom-asset', asset.id);
-                  e.dataTransfer.effectAllowed = 'copy';
-                }}
-                onClick={() => onPlace(asset)}
-                className="group relative flex cursor-pointer flex-col overflow-hidden rounded-xl border border-[#ECECEF] bg-white p-2 transition hover:border-[#A1A1AA]"
-              >
+              <div key={asset.id} className="relative min-w-0">
                 <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onDelete(asset.id);
+                  className="studio-asset"
+                  aria-pressed={active}
+                  draggable={!selection}
+                  onDragStart={(event) => {
+                    event.dataTransfer.setData('application/x-itaroom-asset', asset.id);
+                    event.dataTransfer.effectAllowed = 'copy';
                   }}
-                  title="删除"
-                  className="absolute right-2 top-2 z-10 flex h-6 w-6 items-center justify-center rounded-md bg-white/90 text-[#71717A] opacity-90 shadow-sm transition hover:bg-[#FEF2F2] hover:text-[#DC2626] sm:opacity-0 sm:group-hover:opacity-100"
+                  onClick={() => {
+                    if (!selection) onPlace(asset);
+                    else
+                      setSelection(
+                        active ? selection.filter((id) => id !== asset.id) : [...selection, asset.id]
+                      );
+                  }}
                 >
-                  <Trash2 className="h-3.5 w-3.5" />
+                  <span className="checkerboard-pastel">
+                    <img src={asset.imageDataUrl} alt="" draggable={false} loading="lazy" />
+                  </span>
+                  <span className="truncate" title={asset.name}>
+                    {asset.name}
+                  </span>
+                  <small>
+                    {GOODS_TYPE_META[asset.type].shortLabel}
+                    {active ? <Check /> : selection ? '选择' : <Plus />}
+                  </small>
                 </button>
-
-                <div className="checkerboard-pastel flex h-24 items-center justify-center rounded-lg border border-[#ECECEF] p-1.5">
-                  <img
-                    src={asset.imageDataUrl}
-                    alt={asset.name}
-                    draggable={false}
-                    className="max-h-full max-w-full object-contain transition-transform duration-150 group-hover:scale-105"
-                  />
-                </div>
-
-                <div className="mt-2 truncate text-[11px] font-medium text-[#18181B]">
-                  {asset.name}
-                </div>
-
-                <div className="mt-1 flex items-center justify-between">
-                  <span
-                    className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${meta.badgeBg} ${meta.badgeText}`}
+                {!selection && (
+                  <button
+                    title="删除"
+                    aria-label={'删除' + asset.name}
+                    className="studio-delete"
+                    onClick={() => setRemoving(asset)}
                   >
-                    {meta.shortLabel}
-                  </span>
-                  <span className="flex items-center gap-0.5 text-[10px] font-medium text-[#52525B] group-hover:text-[#18181B]">
-                    <Plus className="h-3 w-3" />
-                    摆入
-                  </span>
-                </div>
+                    <Trash2 />
+                  </button>
+                )}
               </div>
             );
           })}
         </div>
       )}
-    </div>
+      {removing && (
+        <Confirm
+          title="删除谷子？"
+          action="删除"
+          onClose={() => setRemoving(null)}
+          onConfirm={() => {
+            onDelete(removing.id);
+            setRemoving(null);
+          }}
+        >
+          「{removing.name}」会从谷子盒和当前房间中移除。
+        </Confirm>
+      )}
+    </>
   );
-};
+}

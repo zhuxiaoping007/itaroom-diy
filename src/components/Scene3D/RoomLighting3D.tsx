@@ -1,106 +1,91 @@
-import React from 'react';
-import { ContactShadows } from '@react-three/drei';
-import { AtmosphereMode, OutdoorSceneId } from '../../types/room';
-import { OUTDOOR_SCENES, RoomStyleTheme } from '../../constants/roomStyles';
+import { useLayoutEffect } from 'react';
+import { useThree } from '@react-three/fiber';
+import { OUTDOOR_SCENES, type RoomStyleTheme } from '../../constants/roomStyles';
+import type { AtmosphereMode, Decor, OutdoorSceneId, PlacedGoodsItem } from '../../types/room';
+import { transformPoint } from '../../three/layout';
+import { SoftShade } from './FurnitureUnit';
 
-interface RoomLighting3DProps {
+interface Props {
   atmosphere: AtmosphereMode;
   theme: RoomStyleTheme;
   outdoorScene: OutdoorSceneId;
+  decor: Decor;
+  items: PlacedGoodsItem[];
+  high: boolean;
 }
 
-/**
- * Dual-zone lighting matching Reference Image 1 (warm illuminated showcase cubbies & monitor bar)
- * + Reference Image 2 (natural diagonal window sunlight across the L-shaped diorama).
- */
-export const RoomLighting3D: React.FC<RoomLighting3DProps> = ({
-  atmosphere,
-  theme,
-  outdoorScene,
-}) => {
-  const windowTint = OUTDOOR_SCENES[outdoorScene].sunTint;
-  const isAfternoon = atmosphere === 'afternoon';
-  const isSunset = atmosphere === 'sunset';
-  const isNight = atmosphere === 'night';
-
-  const sunColor = isAfternoon
-    ? windowTint
-    : isSunset
-      ? '#FFB674'
-      : '#5B7AC8';
-  const sunIntensity = isAfternoon ? 1.85 : isSunset ? 2.05 : 0.48;
-
+export function RoomLighting3D({ atmosphere, theme, outdoorScene, decor, items, high }: Props) {
+  const gl = useThree((s) => s.gl);
+  const night = atmosphere === 'night',
+    dusk = atmosphere === 'sunset';
+  const neon = theme.hasNeonStrip;
+  const lampStyle = decor.variants?.bed ?? theme.id;
+  const lamp = transformPoint([2.036, lampStyle === 'cozy' ? 1.34 : 1.05, -1.952], 'bed', decor);
+  const shelf = transformPoint([-0.72, 1.72, -1.59], 'cabinet', decor);
+  const desk = transformPoint([-1.72, 1.08, -0.81], 'desk', decor);
+  // Only the sun casts real-time shadows. Refresh on edits and late model loads.
+  useLayoutEffect(() => {
+    const refresh = () => {
+      gl.shadowMap.autoUpdate = false;
+      gl.shadowMap.needsUpdate = true;
+    };
+    refresh();
+    const timer = window.setTimeout(refresh, 500);
+    gl.domElement.addEventListener('webglcontextrestored', refresh);
+    return () => {
+      clearTimeout(timer);
+      gl.domElement.removeEventListener('webglcontextrestored', refresh);
+    };
+  }, [gl, items, atmosphere, theme, decor, outdoorScene, high]);
   return (
-    <group>
+    <>
       <hemisphereLight
-        args={[
-          isNight ? '#2B3B78' : isSunset ? '#FFE0C2' : '#FFFDF8',
-          isNight ? '#151828' : '#AD9D89',
-          isNight ? 0.36 : isSunset ? 0.72 : 0.85,
-        ]}
+        color={night ? '#b9caff' : dusk ? '#ffe1cd' : '#fffaff'}
+        groundColor={night ? '#ad91aa' : dusk ? '#d7a483' : '#e4c9ab'}
+        intensity={night ? 0.83 : dusk ? 1.18 : 1.55}
       />
-
-      {/* Gentle Front-Diagonal Fill */}
       <directionalLight
-        position={[5.5, 5.2, 5.5]}
-        intensity={isNight ? 0.22 : 0.42}
-        color={isNight ? '#6E82BD' : '#FFF9F0'}
+        position={[4, 4, 6]}
+        intensity={night ? 0.38 : dusk ? 0.52 : 0.75}
+        color={night ? '#c8ceff' : '#fff6e8'}
       />
-
-      {/* Main Window Sunlight casting diagonal mullion shadows */}
       <directionalLight
+        position={[-7.2, dusk ? 3.9 : 6.1, 2.95]}
         castShadow
-        position={[-7.2, 5.8, 2.2]}
-        intensity={sunIntensity}
-        color={sunColor}
-        shadow-mapSize={[2048, 2048]}
-        shadow-bias={-0.0004}
-        shadow-normalBias={0.018}
+        intensity={night ? 0.55 : dusk ? 2.8 : 2.05}
+        color={night ? '#94baff' : dusk ? '#ffac6c' : OUTDOOR_SCENES[outdoorScene].sunTint}
+        shadow-mapSize={[high ? 2048 : 1024, high ? 2048 : 1024]}
+        shadow-bias={-0.00024}
+        shadow-normalBias={0.009}
         shadow-camera-near={1}
-        shadow-camera-far={20}
-        shadow-camera-left={-4.5}
-        shadow-camera-right={4.5}
-        shadow-camera-top={4.5}
-        shadow-camera-bottom={-4.5}
-      />
-
-      {/* Warm Corner Display Showcase Downlights (Left Tall Cubbies + Right Showcase) */}
-      <pointLight
-        castShadow
-        position={[-1.42, 2.15, -1.94]}
-        intensity={isNight ? 2.1 : 1.35}
-        distance={2.8}
-        decay={2}
-        color="#FFD699"
-        shadow-mapSize={[1024, 1024]}
+        shadow-camera-far={18}
+        shadow-camera-left={-3.6}
+        shadow-camera-right={3.6}
+        shadow-camera-top={3.6}
+        shadow-camera-bottom={-3.6}
       />
       <pointLight
-        position={[-0.38, 2.18, -1.94]}
-        intensity={isNight ? 2.2 : 1.35}
-        distance={3.1}
-        decay={2}
-        color="#FFD89E"
+        position={shelf}
+        color={neon ? '#95caff' : '#ffdda8'}
+        intensity={night ? 0.32 : 0.14}
+        distance={2.1}
       />
-
-      {/* Cyber Neon Accent */}
-      {theme.hasNeonStrip && (
-        <pointLight
-          position={[0, 2.2, -1.2]}
-          intensity={1.0}
-          distance={4.8}
-          decay={2}
-          color="#56D8FF"
-        />
-      )}
-
-      <ContactShadows
-        position={[-0.08, -0.225, -0.08]}
-        opacity={isNight ? 0.36 : 0.45}
-        scale={10}
-        blur={2.1}
-        far={2.2}
-        color="#362C24"
+      <pointLight
+        position={lamp}
+        color={lampStyle === 'cyber' ? '#bc87ff' : '#ffb662'}
+        intensity={night ? 0.68 : dusk ? 0.42 : 0.075}
+        distance={2.3}
       />
-    </group>
+      <pointLight
+        position={desk}
+        color={neon ? '#51dfff' : '#aecbff'}
+        intensity={night ? 0.21 : 0.045}
+        distance={1.6}
+      />
+      <group position={[-0.09, -0.236, -0.09]}>
+        <SoftShade w={7.65} d={7.65} opacity={0.46} />
+        <SoftShade w={6.38} d={6.38} opacity={0.61} />
+      </group>
+    </>
   );
-};
+}

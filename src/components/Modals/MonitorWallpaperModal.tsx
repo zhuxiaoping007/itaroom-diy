@@ -238,7 +238,7 @@ export const MonitorWallpaperModal: React.FC<MonitorWallpaperModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md rounded-2xl border border-[#ECECEF] bg-white p-5 shadow-xl"
+        className="w-full max-w-md rounded-2xl border border-studio-line bg-studio-paper p-5 shadow-xl"
         onClick={(e) => e.stopPropagation()}
       >
         <input
@@ -256,15 +256,15 @@ export const MonitorWallpaperModal: React.FC<MonitorWallpaperModalProps> = ({
         {/* Minimal Header (no subtitle) */}
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#F1F2F6] text-[#18181B]">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-studio-soft text-studio-ink">
               <Monitor className="h-4 w-4" />
             </div>
-            <h2 className="text-sm font-semibold text-[#18181B]">{title}</h2>
+            <h2 className="text-sm font-semibold text-studio-ink">{title}</h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="flex h-7 w-7 items-center justify-center rounded-lg text-[#71717A] transition hover:bg-[#F1F2F6] hover:text-[#18181B]"
+            className="flex h-7 w-7 items-center justify-center rounded-lg text-studio-secondary transition hover:bg-studio-soft hover:text-studio-ink"
           >
             <X className="h-4 w-4" />
           </button>
@@ -280,12 +280,12 @@ export const MonitorWallpaperModal: React.FC<MonitorWallpaperModalProps> = ({
               const file = e.dataTransfer.files?.[0];
               if (file) handleUpload(file);
             }}
-            className="mt-4 flex h-52 cursor-pointer flex-col items-center justify-center gap-2.5 rounded-xl border border-dashed border-[#D4D4D8] bg-[#F8F8FA] transition hover:border-[#18181B] hover:bg-white"
+            className="mt-4 flex h-52 cursor-pointer flex-col items-center justify-center gap-2.5 rounded-xl border border-dashed border-studio-line bg-studio-soft transition hover:border-studio-accent hover:bg-studio-paper"
           >
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-white text-[#18181B] shadow-sm border border-[#ECECEF]">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-studio-paper text-studio-ink shadow-sm border border-studio-line">
               <Upload className="h-4 w-4" />
             </div>
-            <span className="text-xs font-medium text-[#18181B]">上传自定义图片</span>
+            <span className="text-xs font-medium text-studio-ink">上传自定义图片</span>
           </div>
         ) : (
           /* State 2: Interactive aspect-locked region selector */
@@ -308,7 +308,7 @@ export const MonitorWallpaperModal: React.FC<MonitorWallpaperModalProps> = ({
                 const delta = e.deltaY < 0 ? 0.1 : -0.1;
                 setZoom((z) => clamp(+(z + delta).toFixed(2), 1, 3));
               }}
-              className={`relative mx-auto touch-none select-none overflow-hidden rounded-xl border border-[#ECECEF] bg-[#1A1B20] ${
+              className={`relative mx-auto touch-none select-none overflow-hidden rounded-xl border border-studio-line bg-[#1A1B20] ${
                 isDragging ? 'cursor-grabbing' : 'cursor-grab'
               } ${
                 previewAspect === 'square'
@@ -333,7 +333,7 @@ export const MonitorWallpaperModal: React.FC<MonitorWallpaperModalProps> = ({
 
             {/* Zoom bar */}
             <div className="flex items-center gap-2">
-              <span className="shrink-0 text-[11px] font-medium text-[#71717A]">缩放</span>
+              <span className="shrink-0 text-[11px] font-medium text-studio-secondary">缩放</span>
               <input
                 type="range"
                 min={1}
@@ -343,7 +343,7 @@ export const MonitorWallpaperModal: React.FC<MonitorWallpaperModalProps> = ({
                 onChange={(e) => setZoom(parseFloat(e.target.value))}
                 className="pastel-slider flex-1"
               />
-              <span className="w-8 text-right text-[11px] font-medium tabular-nums text-[#52525B]">
+              <span className="w-8 text-right text-[11px] font-medium tabular-nums text-studio-ink">
                 {zoom.toFixed(1)}x
               </span>
               <button
@@ -354,18 +354,18 @@ export const MonitorWallpaperModal: React.FC<MonitorWallpaperModalProps> = ({
                   setPanY(0);
                 }}
                 title="重置"
-                className="flex h-6 w-6 items-center justify-center rounded-md text-[#71717A] transition hover:bg-[#F1F2F6] hover:text-[#18181B]"
+                className="flex h-6 w-6 items-center justify-center rounded-md text-studio-secondary transition hover:bg-studio-soft hover:text-studio-ink"
               >
                 <RotateCcw className="h-3 w-3" />
               </button>
             </div>
 
             {/* Footer actions */}
-            <div className="flex items-center justify-between border-t border-[#ECECEF] pt-3">
+            <div className="flex items-center justify-between border-t border-studio-line pt-3">
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="rounded-lg border border-[#D4D4D8] bg-white px-3 py-1.5 text-xs font-medium text-[#18181B] transition hover:bg-[#F4F4F6]"
+                className="rounded-lg border border-studio-line bg-studio-paper px-3 py-1.5 text-xs font-medium text-studio-ink transition hover:bg-studio-soft"
               >
                 重新选图
               </button>
@@ -373,14 +373,14 @@ export const MonitorWallpaperModal: React.FC<MonitorWallpaperModalProps> = ({
                 <button
                   type="button"
                   onClick={onClose}
-                  className="rounded-lg border border-[#D4D4D8] bg-white px-3 py-1.5 text-xs font-medium text-[#18181B] transition hover:bg-[#F4F4F6]"
+                  className="rounded-lg border border-studio-line bg-studio-paper px-3 py-1.5 text-xs font-medium text-studio-ink transition hover:bg-studio-soft"
                 >
                   取消
                 </button>
                 <button
                   type="button"
                   onClick={handleConfirmCrop}
-                  className="rounded-lg bg-[#18181B] px-3.5 py-1.5 text-xs font-medium text-white transition hover:bg-[#27272A]"
+                  className="rounded-lg bg-studio-brand px-3.5 py-1.5 text-xs font-medium text-white transition hover:brightness-110"
                 >
                   确认应用
                 </button>
