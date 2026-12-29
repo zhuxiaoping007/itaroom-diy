@@ -76,24 +76,32 @@ export function DisplayPanel({
             取消选择 ({selected.length})
           </button>
         </div>
-        <div className="studio-grid grid-cols-3">
-          {layouts.map(([mode, label, Icon]) => (
-            <button
-              key={mode}
-              disabled={selected.length < 2}
-              onClick={() => {
-                const ok = store.arrangeItems(selected, mode);
-                onToast(
-                  ok ? '已排列 ' + selected.length + ' 件谷子' : '空间不够，试试少选几件或缩小摆件。'
-                );
-              }}
-            >
-              <Icon />
-              {label}
-            </button>
-          ))}
-        </div>
-        <small>勾选两件以上，优先排在第一件所在的位置。</small>
+        {placedItems.length > 0 && (
+          <>
+            <div className="studio-grid grid-cols-3">
+              {layouts.map(([mode, label, Icon]) => (
+                <button
+                  key={mode}
+                  disabled={selected.length < 2}
+                  onClick={() => {
+                    const ok = store.arrangeItems(selected, mode);
+                    onToast(
+                      ok ? '已排列 ' + selected.length + ' 件谷子' : '空间不够，试试少选几件或缩小摆件。'
+                    );
+                  }}
+                >
+                  <Icon />
+                  {label}
+                </button>
+              ))}
+            </div>
+            {selected.length === 1 ? (
+              <small className="studio-hint-inline">再勾选 1 件即可排列</small>
+            ) : (
+              <small className="studio-hint">勾选两件以上，优先排在第一件所在的位置。</small>
+            )}
+          </>
+        )}
       </div>
       {!placedItems.length && (
         <div className="studio-empty">

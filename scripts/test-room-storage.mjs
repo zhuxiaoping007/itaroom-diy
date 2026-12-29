@@ -143,6 +143,8 @@ test('edit grouping, new selection, shelf changes, batch capacity and spacing', 
   bridge();
   const model = await room();
   const view = model.view;
+  assert.deepEqual(view().goodsBox, []);
+  assert.deepEqual(view().placedItems, []);
   const asset = view().addGoodsAsset(badge);
   view().placeGoodsInRoom(asset);
   const id = view().selectedItemId;

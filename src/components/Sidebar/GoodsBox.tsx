@@ -62,13 +62,15 @@ export function GoodsBox({
             </button>
           </div>
         </div>
-        <div className="studio-filters">
-          {categories.map((type) => (
-            <button key={type} onClick={() => setFilter(type)} aria-pressed={filter === type}>
-              {type === 'all' ? '全部' : GOODS_TYPE_META[type].shortLabel}
-            </button>
-          ))}
-        </div>
+        {items.length > 0 && (
+          <div className="studio-filters">
+            {categories.map((type) => (
+              <button key={type} onClick={() => setFilter(type)} aria-pressed={filter === type}>
+                {type === 'all' ? '全部' : GOODS_TYPE_META[type].shortLabel}
+              </button>
+            ))}
+          </div>
+        )}
         {selection ? (
           <button
             className="studio-primary mt-2 w-full"
@@ -80,7 +82,7 @@ export function GoodsBox({
             摆入已选 {selected.length} 件
           </button>
         ) : (
-          <small>点按摆入，也可拖到房间里的指定位置。</small>
+          items.length > 0 && <small className="studio-hint">点按摆入，也可拖到房间里的指定位置。</small>
         )}
       </div>
       {filtered.length === 0 ? (

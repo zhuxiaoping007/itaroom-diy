@@ -188,14 +188,7 @@ export function createRoomEditor(notify: () => void) {
     } else {
       unreadable = result.status === 'error';
       if (result.status !== 'empty') notice = result.message;
-      try {
-        const demo = await demoState(false, true);
-        if (!active()) return;
-        current = demo;
-      } catch {
-        if (!active()) return;
-        notice ??= '示例房间加载失败，可以稍后重新载入';
-      }
+      current = initial();
       writable = result.status === 'empty';
     }
     hydrated = true;

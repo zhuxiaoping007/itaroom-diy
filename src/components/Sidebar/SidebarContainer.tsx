@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { ChevronLeft, ChevronDown } from 'lucide-react';
 import { CraftIcon } from '../Studio/CraftIcons';
 import type { useRoomStore } from '../../hooks/useRoomStore';
@@ -46,7 +46,13 @@ export function SidebarContainer({
   onToast,
 }: SidebarContainerProps) {
   const touchStart = useRef(0);
+  const dragged = useRef(false);
+  const [expanded, setExpanded] = useState(false);
   const [hasDraft, setHasDraft] = useState(false);
+
+  useEffect(() => {
+    setExpanded(false);
+  }, [active]);
   function place(asset: GoodsAsset) {
     const id = store.placeGoodsInRoom(asset);
     if (!id) {
@@ -59,7 +65,11 @@ export function SidebarContainer({
   }
 
   return (
-    <aside className="studio-sidebar" data-tool={active || 'closed'}>
+    <aside
+      className="studio-sidebar"
+      data-tool={active || 'closed'}
+      data-expanded={expanded ? 'true' : undefined}
+    >
       <nav className="studio-tabs" aria-label="工作台">
         {tools.map(([id, label]) => (
           <button
@@ -85,14 +95,29 @@ export function SidebarContainer({
       {active && isCompact && (
         <button
           className="studio-grab"
-          aria-label="收起面板"
-          onClick={() => onOpen(null)}
+          aria-label={expanded ? '收起部分面板' : '收起面板'}
+          onClick={() => {
+            if (dragged.current) {
+              dragged.current = false;
+              return;
+            }
+            onOpen(null);
+          }}
           onPointerDown={(event) => {
             touchStart.current = event.clientY;
+            dragged.current = false;
             event.currentTarget.setPointerCapture(event.pointerId);
           }}
           onPointerUp={(event) => {
-            if (event.clientY - touchStart.current > 24) onOpen(null);
+            const delta = event.clientY - touchStart.current;
+            if (delta < -24) {
+              dragged.current = true;
+              setExpanded(true);
+            } else if (delta > 24) {
+              dragged.current = true;
+              if (expanded) setExpanded(false);
+              else onOpen(null);
+            }
           }}
         >
           <i />
